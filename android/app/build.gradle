@@ -100,8 +100,8 @@ android {
         applicationId "com.mubeyworks.nextmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 214
-        versionName "1.7.0" // v1.7.0-vc214(1129: HD 新 UI WIP 全量——26 文件重构上电视,以实物对齐 web)
+        versionCode 216
+        versionName "1.7.0" // v1.7.0-vc216(1129: 回滚 PXK 黑屏恢复 0.75 基线, WIP 全保留)
     }
     // 多架构分发：GitHub Release 只放编译产物（armeabi-v7a/arm64-v8a/x86/x86_64 + universal 兑底）
     splits {
