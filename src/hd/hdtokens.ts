@@ -2,12 +2,6 @@
 // 映射:桌面 150% zoom 在 1920x1080 TV = 1280x720 CSS 视口;TV dp 视口 960x540 → 系数 0.75
 // 色彩:默认深色(桌面深色主题原值);vc81 起支持浅色+强调色(与手机/桌面同规则,重启生效)
 import { settings } from '../services/settings';
-import { PixelRatio } from 'react-native';
-
-// [老板令1129] TV 对齐 web 1:1:高密屏(≥2x, 如小米电视 density=320)上 dp=cssPx/(density/160)→物理px=web cssPx;
-// 1x 车机保持原 0.75 桌面缩放观感。web 端恒 1（样式值直接就是 css px）。
-export const DENSITY = typeof PixelRatio !== 'undefined' && PixelRatio.get ? PixelRatio.get() : 1;
-export const PXK = DENSITY >= 2 ? (160 / DENSITY) : 0.75;
 
 export const C: Record<string, string> = {
   brand: '#1ED760',
@@ -31,7 +25,7 @@ export const C: Record<string, string> = {
   knob: '#FFFFFF', // [LEO 1011 统一令] 开关钮恒白(与 theme tokens 同语义)
   text: '#FFFFFF',
   text2: '#B3B3B3',
-  text3: '#989898',
+  text3: '#595959',
   heart: '#FF5A76', // v3.28:收藏心形全局 token
   // 玻璃磨砂面(桌面 --nm-glass 同源;浅色覆写)
   glass: 'rgba(18,18,18,.75)',
@@ -70,12 +64,11 @@ export function applyHdTheme() {
     C.elev = '#FFFFFF';
     C.pop = '#FFFFFF';
     C.text = '#26282C';
-    C.text2 = '#58616B';
-    C.text3 = '#626B75';
-    C.heart = '#C9375B';
+    C.text2 = '#62676E';
+    C.text3 = '#8B9199';
     C.hover = 'rgba(31,35,41,.045)';
     C.input = 'rgba(31,35,41,.04)';
-    C.track = '#CCD3DA';
+    C.track = 'rgba(31,35,41,.14)';
     C.grad1 = 'rgba(31,35,41,.045)';
     C.grad2 = 'rgba(31,35,41,.012)';
     C.border = 'rgba(31,35,41,.08)';
@@ -100,18 +93,18 @@ export type UiScale = (typeof UI_SCALES)[number];
 const scaleOf = (s: string | undefined): number => (s === '90%' ? 0.9 : s === '110%' ? 1.1 : s === '125%' ? 1.25 : s === '150%' ? 1.5 : 1); // 1028 老板令:加 150% 档(车机默认)
 
 export const H = {
-  // 字号(桌面 css px × PXK×缩放;PXK 按 density 换算——TV 2x 上 css/2 → 物理=web)
-  font: { xs: 12 * PXK, sm: 13.5 * PXK, md: 15 * PXK, lg: 16 * PXK, xl: 20 * PXK, hero: 28 * PXK },
-  // 触点:遥控/车机最低可用(css 基准 58)
-  touch: 58 * PXK,
-  // 行高(歌曲行, css 61)
-  row: 61 * PXK,
-  // 侧栏宽(css 232 直取, TV 2x=116dp=232px 物理=web 1:1)
-  sidebar: 232 * PXK,
-  // 播放条高(css 84)
-  playbar: 84 * PXK,
-  // 圆角(css 基准: card 15, row 11)
-  radius: { card: 15 * PXK, row: 11 * PXK, pill: 999 },
+  // 字号(桌面 px × 0.75 × 缩放)
+  font: { xs: 9, sm: 10, md: 11, lg: 12, xl: 15, hero: 21 },
+  // 触点:遥控/车机最低可用
+  touch: 44,
+  // 行高(歌曲行)
+  row: 46,
+  // 侧栏宽(232×0.75)
+  sidebar: 174,
+  // 播放条高(84×0.75)
+  playbar: 64,
+  // 圆角
+  radius: { card: 11, row: 8, pill: 999 },
 };
 
 // 按 uiScale 重算 H(H 保持同一引用,属性覆写——引用处 import { H } 不变)
@@ -120,13 +113,13 @@ export const H = {
 export function applyHdScale(uiScale?: string) {
   if (Platform.OS === 'web') return;
   const k = scaleOf(uiScale);
-  const f = { xs: 12, sm: 13.5, md: 15, lg: 16, xl: 20, hero: 28 }; // css px 基准(与 H 同源)
-  (Object.keys(f) as (keyof typeof f)[]).forEach(key => { H.font[key] = f[key] * PXK * k; });
-  H.touch = 58 * PXK * k;
-  H.row = 61 * PXK * k;
-  H.sidebar = 232 * PXK * k;
-  H.playbar = 84 * PXK * k;
-  H.radius = { card: 15 * PXK * k, row: 11 * PXK * k, pill: 999 };
+  const f = { xs: 9, sm: 10, md: 11, lg: 12, xl: 15, hero: 21 };
+  (Object.keys(f) as (keyof typeof f)[]).forEach(key => { H.font[key] = f[key] * k; });
+  H.touch = 44 * k;
+  H.row = 46 * k;
+  H.sidebar = 174 * k;
+  H.playbar = 64 * k;
+  H.radius = { card: 11 * k, row: 8 * k, pill: 999 };
 }
 
 export const fmtSec = (s: number) =>
@@ -151,12 +144,78 @@ export const SH = {
   focus: '0 4px 16px rgba(30,215,96,.12)',
 };
 
-// lx136:卡片投影——1028 老板令彩色弥散投影全端移除,LEO 规范 A.1② 素面卡补偿=hairline 描边
-export function shadowStyleOf(_seed: string): { elevation: number; shadowColor: string; borderWidth: number; borderColor: string } {
+// ---------- 桌面 9280 对齐(2026-09-01 老板:样式交互 1:1) ----------
+// 彩色弥散投影:与桌面 shadowOf 同公式(按名取色,hsl→rgba 单层,RN boxShadow 兼容)
+// TV/车机(HD)降级返回 none:弱 GPU 上大量网格卡彩色投影导致重绘卡顿(小米电视实测)
+export const shadowOf = (seed: string) => {
+  // 1028 老板令:弥散投影突兀,全端移除(seed 参数保留调用点兼容)
+  return 'none';
+  if (TV_LOW_GPU) return 'none';
+  const h = [...seed].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+  const s = 0.55, l = 0.5;
+  const cH = (1 - Math.abs(2 * l - 1)) * s;
+  const hp = h / 60, x = cH * (1 - Math.abs((hp % 2) - 1));
+  const [r1, g1, b1] = hp < 1 ? [cH, x, 0] : hp < 2 ? [x, cH, 0] : hp < 3 ? [0, cH, x] : hp < 4 ? [0, x, cH] : hp < 5 ? [x, 0, cH] : [cH, 0, x];
+  const m = l - cH / 2;
+  const R = Math.round((r1 + m) * 255), G = Math.round((g1 + m) * 255), B = Math.round((b1 + m) * 255);
+  return `0 10px 30px rgba(${R},${G},${B},.12)`; // v1.2.11(老板):再降 50%(lx128 曾 .34→.24)
+};
+// lx96:紧凑弥散投影——横向滚动行内小卡专用(30px 大弥散会被 ScrollView 裁切,需要 ≤16px 行内边距预算)
+// lx132:彩色弥散光晕(描边式)——RN Android boxShadow 在米电视 GPU 不稳定(红色巨影实测渲染失败);
+// 描边光晕=自绘 border,恒定渲染、零裁切
+// lx136:Android 原生彩色弥散投影——elevation+shadowColor(View.setElevation+outlineAmbient/SpotShadowColor API28+),
+// 系统级渲染,比 RN CSS boxShadow 模拟稳定(米电视上 CSS 模拟时灵时不灵)
+export function shadowStyleOf(seed: string): { elevation: number; shadowColor: string; borderWidth: number; borderColor: string } {
+  // 1028 老板令:彩色弥散投影全端移除;LEO 规范 A.1② 素面卡补偿=hairline 描边(调用点即原投影卡,一处改全挂)
   return { elevation: 0, shadowColor: 'transparent', borderWidth: 1, borderColor: C.border };
 }
 
+export function haloOf(seed: string): string {
+  // 1028 老板令:弥散光晕全端移除
+  return 'transparent';
+  const h = [...seed].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+  const s2 = 0.62, l = 0.5;
+  const cH = (1 - Math.abs(2 * l - 1)) * s2;
+  const hp = h / 60, x = cH * (1 - Math.abs((hp % 2) - 1));
+  const [r1, g1, b1] = hp < 1 ? [cH, x, 0] : hp < 2 ? [x, cH, 0] : hp < 3 ? [0, cH, x] : hp < 4 ? [0, x, cH] : hp < 5 ? [x, 0, cH] : [cH, 0, x];
+  const m = l - cH / 2;
+  const R = Math.round((r1 + m) * 255), G = Math.round((g1 + m) * 255), B = Math.round((b1 + m) * 255);
+  return `rgba(${R},${G},${B},0.05)`; // v1.2.11(老板):再降 50%(lx167b 曾 0.20→0.10)
+}
+
+export const shadowOfSm = (seed: string) => {
+  // 1028 老板令:弥散投影全端移除
+  return 'none';
+  const h = [...seed].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+  const s = 0.55, l = 0.5;
+  const cH = (1 - Math.abs(2 * l - 1)) * s;
+  const hp = h / 60, x = cH * (1 - Math.abs((hp % 2) - 1));
+  const [r1, g1, b1] = hp < 1 ? [cH, x, 0] : hp < 2 ? [x, cH, 0] : hp < 3 ? [0, cH, x] : hp < 4 ? [0, x, cH] : hp < 5 ? [x, 0, cH] : [cH, 0, x];
+  const m = l - cH / 2;
+  const R = Math.round((r1 + m) * 255), G = Math.round((g1 + m) * 255), B = Math.round((b1 + m) * 255);
+  return `0 5px 14px rgba(${R},${G},${B},.065)`; // v1.2.11(老板):再降 50%(lx167 曾 .13)
+};
+
+// v1.2.5 桌面:web 卡片彩色弥散投影——shadowStyleOf(elevation+shadowColor)在 RNW 不渲染(桌面卡片变灰块的真因);
+// RNW 会把 iOS 系 shadow* 四件套转成 CSS box-shadow,与 shadowOf 同色公式
 import { Platform, NativeModules } from 'react-native';
+export function webCardShadow(seed: string, lift = false): Record<string, string | number | { width: number; height: number }> | null {
+  // 1028 老板令:web 卡片彩色弥散投影移除(hover 上浮由 useHoverCard 的 transform 承担)
+  return null;
+  if (Platform.OS !== 'web') return null;
+  const h = [...seed].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+  const s2 = 0.58, l = 0.5;
+  const cH = (1 - Math.abs(2 * l - 1)) * s2;
+  const hp = h / 60, x = cH * (1 - Math.abs((hp % 2) - 1));
+  const [r1, g1, b1] = hp < 1 ? [cH, x, 0] : hp < 2 ? [x, cH, 0] : hp < 3 ? [0, cH, x] : hp < 4 ? [0, x, cH] : hp < 5 ? [x, 0, cH] : [cH, 0, x];
+  const m = l - cH / 2;
+  return {
+    shadowColor: `rgb(${Math.round((r1 + m) * 255)},${Math.round((g1 + m) * 255)},${Math.round((b1 + m) * 255)})`,
+    shadowOffset: { width: 0, height: lift ? 14 : 8 },
+    shadowOpacity: lift ? 0.085 : 0.055, // v1.2.11(老板):弥散投影再降 50%(lx167 曾 0.11/0.17)
+    shadowRadius: lift ? 20 : 12,
+  };
+}
 // 玻璃磨砂面(桌面 --nm-glass 深色值;RN 无 backdrop-filter,用半透明+亮边近似)—— 已迁入 C.glass/C.glassStrong(浅色覆写需运行时查找,export let 在 Metro 下是值拷贝)
 // 兼容旧引用
 export const GLASS_REF = { get face() { return C.glass; }, get strong() { return C.glassStrong; } };

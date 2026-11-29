@@ -100,8 +100,8 @@ android {
         applicationId "com.mubeyworks.nextmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 215
-        versionName "1.7.0" // v1.7.0-vc215(1129: TV 尺寸 1:1 对齐 web——PXK 密度换算+138 处样式统一)
+        versionCode 214
+        versionName "1.7.0" // v1.7.0-vc214(1129: HD 新 UI WIP 全量——26 文件重构上电视,以实物对齐 web)
     }
     // 多架构分发：GitHub Release 只放编译产物（armeabi-v7a/arm64-v8a/x86/x86_64 + universal 兑底）
     splits {
