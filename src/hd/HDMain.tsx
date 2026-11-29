@@ -1,30 +1,24 @@
 // HD(车机/TV)主壳 —— 对齐桌面版:左侧 174dp 侧栏(发现/我的乐库/歌单 三组)
 // + 内容区(层叠保状态) + 底部 64dp 桌面式播放条
 // 业务层(播放引擎/音源/媒体库)全复用 phone 版,仅 UI 形态不同
-import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, Platform, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Image, Platform } from 'react-native';
 const IS_WEB = Platform.OS === 'web';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, BrandIcon } from '../theme/Icon';
-import { C, H, SH, fmtSec } from './hdtokens';
+import { Icon } from '../theme/Icon';
+import { C, H, SH, fmtSec  } from './hdtokens';
 import { HDTouch } from './HDTouch';
 import { subSearchSeed } from '../state/searchSeed'; // [老板 1110] 播放页点歌手→切搜索 tab
 import { useSeekBar } from '../hooks/useSeekBar'; // R6 全 app 统一 seek
 import { usePlayer, usePlayerProgress } from '../state/PlayerProvider';
-import { useApp } from '../state/AppState';
-import { providers } from '../services/providers';
-import { settings, onSettings } from '../services/settings';
+import { onSettings, settings, useSettings } from '../services/settings';
+import { hdRestart, hdWebReload } from './hdruntime';
 import { effectiveBottomInset } from './hdstyle';
 import { IS_CAR_DEVICE } from '../services/appversion';
-import { library } from '../state/library';
-import { playlistSync } from '../state/playlistSync'; // lx163
-import { store as httpStore, normalizeBase } from '../services/server';
 import { toast } from '../components/Dialog';
 import { enqueueDownload, isWebServerMode } from '../services/downloads';
 import { webDownloadActionItems } from './hdmenubuilders';
 import { hdActions } from './HDActions';
-import { getRecents } from '../state/recent';
-import { sync, lxToApp , subscribeSync , isPlatformList } from '../services/sync';
 import { hdNav, hdInnerRef } from './hdnav';
 import { useFav } from '../state/useFav';
 import { HDCollect } from './HDCollect';
@@ -36,35 +30,31 @@ import { HDBoards } from './HDBoards';
 import { HDDiscover } from './HDDiscover';
 import { HDPodcast } from './HDPodcast';
 import { HDMy } from './HDMy';
+import { HDLibrary } from './HDLibrary';
 // lx84:内容区嵌套栈内页(侧栏恒固定,内页只在右侧切换;TV 设置族走根栈,v1.2.5 起 web 也内页化)
 import { HDPlayerSafe } from './HDPlayer';
 import { HDPlaylistDetailScreen } from './HDPlaylistDetail';
 import { HDAuthLoginScreen } from './HDAuthLogin';
-import { QueueScreen } from '../screens/QueueScreen';
-import { CommentsScreen } from '../screens/CommentsScreen';
+import { HDQueueScreen } from './HDQueue';
+import { HDCommentsScreen } from './HDComments';
 import { PlayerSettingsScreen } from '../screens/PlayerSettingsScreen';
 import { ImportPlaylistScreen } from '../screens/ImportPlaylistScreen';
 import { FxScreen } from '../screens/FxScreen';
 import { HDFxScreen } from './HDFxScreen'; // v3.20(老板):web/pc 重构版均衡器与音效页
 import { LicenseScreen } from '../screens/LicenseScreen'; // [D1 WP2] 授权与升级(双侧注册铁律)
-import { MediaLibsScreen, ProviderBrowseRoute } from '../screens/MediaLibsScreen';
+import { ProviderBrowseRoute } from '../screens/MediaLibsScreen';
 import { CloudLibraryScreen } from '../screens/CloudLibraryScreen'; // [KAI 20261008 老板 02:28] 云曲库轨道入口存在但屏幕从未注册=railNav 静默无操作=留发现页
-import { MyLibraryScreen, MyLibAlbumRoute, MyLibArtistRoute } from '../screens/MyLibraryScreen';
+import { MyLibAlbumRoute, MyLibArtistRoute } from '../screens/MyLibraryScreen';
 import { PublicLibraryScreen, PublicLibAlbumRoute, PublicLibArtistRoute, PublicLibWallRoute } from '../screens/PublicLibraryScreen'; // ④公共曲库(LEO v2.2 规格④)+全墙页
-import { pubCheck, usePubEntry } from '../services/publicLibrary'; // ④侧栏固定行授权态
-import { localLib } from '../services/localLibrary'; // 细则1:侧栏本机曲库行
 import { ServerLocalLibraryScreen } from '../screens/ServerLocalLibraryScreen'; // [web]本地曲库(服务器侧目录,升级稿 §二)
-import { useSlbEntries, slbRefresh } from '../services/serverLocalLibrary';
 import { ArtistFavScreen } from '../screens/ArtistFavScreen'; // lx161:收藏歌手
-import { ArtistDetailScreen } from '../screens/ArtistDetailScreen';
+import { HDArtistDetailScreen } from './HDArtistDetail';
 import { AlbumFavScreen } from '../screens/AlbumFavScreen'; // v1.2.9 桌面:收藏专辑入口
-import { MyFavoritesScreen } from '../screens/MyFavoritesScreen'; // lx165:我的收藏合并页
-import { AlbumDetailScreen } from '../screens/AlbumDetailScreen';
+import { HDAlbumDetailScreen } from './HDAlbumDetail';
 import { ProviderEditScreen } from '../screens/ProviderEditScreen';
 import { ProviderDetailScreen } from '../screens/ProviderDetailScreen';
-import { DownloadsScreen } from '../screens/DownloadsScreen';
-import { BoardsSquareScreen } from '../screens/BoardsSquareScreen';
-import { DeviceMusicScreen } from '../screens/DeviceMusicScreen';
+import { HDDownloadsScreen } from './HDDownloads';
+import { HDDeviceMusicScreen } from './HDDeviceMusic';
 import { SearchScreen } from '../screens/SearchScreen';
 import { RoutePage } from '../screens/RouteScreen';
 import { SourcesScreen, AccountScreen } from '../screens/SourcesAccountScreens';
@@ -73,17 +63,12 @@ import { AuthSignupScreen } from '../screens/AuthSignupScreen';
 import { HDSettingsScreen } from './HDSettings';
 import { BasicSettingsScreen, ThemeScreen, AboutScreen, DownloadsSettingsScreen, BackupSettingsScreen } from '../screens/SettingSubScreens';
 import { ManualScreen, DeployGuideScreen, FaqScreen, ChangelogScreen } from '../screens/HelpScreens';
-import type { SongItem } from '../services/server';
 
 // 对齐桌面版侧栏:发现 = 为我推荐/播客/探索/榜单
 /* [产品包HD] 顶条面包屑页名映射 */
-const TOPBAR_NAMES: Record<string, string> = { Tabs: '为我推荐', Player: '正在播放', Queue: '播放队列', PlaylistDetail: '歌单', Discover: '探索', MediaLibs: '媒体库', MyFavorites: '我的收藏', Downloads: '下载管理', Settings: '设置', Search: '搜索', ImportPlaylist: '导入歌单', Fx: '音效', Sources: '音源管理', Account: '账号', CloudLibrary: '云曲库', PublicLibrary: '公共曲库', MyLibrary: '我的音乐' };
-const TABS = [
-  { key: 'home', icon: 'home', label: '为我推荐' },
-  { key: 'podcast', icon: 'podcast', label: '播客' },
-  { key: 'search', icon: 'globe', label: '探索' },
-  { key: 'boards', icon: 'ranking', label: '榜单' },
-] as const;
+const TOPBAR_NAMES: Record<string, string> = { Tabs: '为我推荐', Player: '正在播放', Queue: '播放队列', PlaylistDetail: '歌单', Discover: '探索', MediaLibs: '媒体库', Downloads: '下载管理', DeviceMusic: '本地音乐', Comments: '评论', ArtistDetail: '歌手', AlbumDetail: '专辑', Settings: '设置', Search: '搜索', ImportPlaylist: '导入歌单', Fx: '音效', Sources: '音源管理', Account: '账号', CloudLibrary: '云曲库', PublicLibrary: '公共曲库', MyLibrary: '我的音乐', BoardsSquare: '排行榜' };
+// Web 基线:顶栏返回钮仅内页显示;侧栏直达的根级页不返回(对齐 #headerBack 默认 hidden,updatePageBack 控制)
+const ROOT_ROUTES = new Set(['Tabs', 'Discover', 'BoardsSquare', 'MyLibrary', 'MediaLibs', 'CloudLibrary', 'PublicLibrary']);
 
 const InnerStack = createNativeStackNavigator();
 const hdInnerTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, card: C.bg, text: C.text, primary: C.brand, border: 'transparent' } };
@@ -152,150 +137,23 @@ export function HDMain() {
   const [tab, setTab] = useState<number>(0);
   // [老板 1110] 播放页点歌手:种词即切搜索 tab + inner 栈收回首屏(否则停在歌单页=「跳回歌单」);词由 HDSearch 订阅/晚挂载取词消费
   useEffect(() => subSearchSeed(() => { setTab(2); hdInnerPop(); }), []);
-  const [pls, setPls] = useState<{ key: string; localId?: string; name: string; count: number; songs: SongItem[] }[]>([]);
-  const [loveCount, setLoveCount] = useState<number | null>(null);
   const [pbCollect, setPbCollect] = useState<import('../services/server').SongItem | null>(null);
   const [innerRoute, setInnerRoute] = useState<string>('Tabs'); // 常驻 bar 按内页路由显隐(Player 时隐藏)
-  const [clock, setClock] = useState(''); // [产品包HD] 顶条时钟
-  useEffect(() => { const f = () => { const d = new Date(); setClock(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')); }; f(); const t = setInterval(f, 30000); return () => clearInterval(t); }, []);
+  const showBack = !ROOT_ROUTES.has(innerRoute);
   // 1028 车机适配:底部安全让位(星愿实测系统栏 112px，设置可覆盖)响应式镜像(设置改即生效;播放条整体抬升)
   // 取 max(运行时 insets.bottom, effectiveBottomInset())——其他品牌车机 insets 真实值更大时跟随(宁多勿压)
   const [botLift, setBotLift] = useState(Math.max(insets.bottom, effectiveBottomInset()));
   useEffect(() => onSettings(() => setBotLift(Math.max(insets.bottom, effectiveBottomInset()))), [insets.bottom]);
+  const s = useSettings();
+  const { playing } = usePlayer();
   const [innerP, setInnerP] = useState<Record<string, unknown> | null>(null); // v3.27:内页 params(歌单/历史/账号选中态)
-  const [providerAccts, setProviderAccts] = useState<import('../services/providers').ProviderAcct[]>([]);
-  useEffect(() => {
-    // v3.26(老板:页面定时抖):轮询结果无变化不 setState——providers.all() 每次新数组引用引发整树重渲+Icon svg 全量重挂
-    const upd = () => {
-      const next = (providers as unknown as { all: () => import('../services/providers').ProviderAcct[] }).all();
-      setProviderAccts(prev => (prev.length === next.length && prev.every((p, i) => p === next[i] || p?.id === next[i]?.id)) ? prev : next);
-    };
-    upd();
-    const t = setInterval(upd, 3000); // 轻轮询(连接/删除后侧栏即时反映)
-    return () => clearInterval(t);
-  }, []); // lx67:侧栏"我喜欢的"数量统计
-  const { connected, token } = useApp();
-
-  // ④公共曲库侧栏固定行(授权+个人开关开才渲染;404/未授权完全不可见)
-  const pub = usePubEntry();
-  const locLibsRail = localLib.all(); // 细则1:侧栏本机曲库行(有库才显示;导航时重读)
-  const slbRail = useSlbEntries().filter(e => !e.locked); // [web]本地曲库侧栏行(服务器侧目录;有库才显示)
-  useEffect(() => { pubCheck(); slbRefresh(); }, []);
+  // 面包屑标题:详情屏按参数区分 收藏/最近/普通歌单(对齐 Web #breadcrumb 随页变)
+  const topTitle = innerRoute === 'PlaylistDetail'
+    ? (innerP?.localId === 'loves' ? '我喜欢的' : innerP?.history ? '最近播放' : (TOPBAR_NAMES.PlaylistDetail || '歌单'))
+    : (TOPBAR_NAMES[innerRoute] || '为我推荐');
 
   // [KAI 20261001] Tabs 屏 children 稳定引用——只随 tab 变;HDMain 无关重渲不再级联进 Tabs 屏
   const tabsChildren = useCallback(() => <TabsHost tab={tab} setTab={setTab} />, [tab, setTab]);
-
-  // 歌单列表(本地+同步)与"我喜欢的"计数——lx91 单次拉取;lx104:缓存秒出+我喜欢的去重+离线收藏合并
-  const [syncTick, setSyncTick] = useState(0);
-  useEffect(() => subscribeSync(() => setSyncTick(t => t + 1)), []); // lx117:服务器快照变更重拉(删除/移除后侧栏不再复活)
-  // lx162(老板):本地歌单删/改名后侧栏立即消失——library 变更信号进列表 effect 依赖
-  const [, libTick] = useReducer((x: number) => x + 1, 0);
-  useEffect(() => library.subscribe(() => libTick()), []);
-  // lx163f(TV 卡顿):本地变更(libTick)只重算本地段,不再触发 MB 级缓存读+网络拉取;
-  // 服务器信号(connected/token/syncTick)才走完整链路。之前每次收藏/歌单操作都全量拉→弱芯片 D-pad 卡顿
-  const mainTrig = useRef({ connected: null as boolean | null, token: null as string | null, syncTick: -1 });
-  useEffect(() => {
-    const serverDirty = mainTrig.current.connected !== connected || mainTrig.current.token !== token || mainTrig.current.syncTick !== syncTick;
-    mainTrig.current = { connected, token, syncTick };
-    // lx104:本地「我喜欢的」由专用入口展示,歌单组里去重(老板:快捷收藏合并)
-    const local = library.all()
-      .filter(p => p.name !== '我喜欢的')
-      .map(p => ({ key: p.id, localId: p.id, name: p.name, count: p.songs.length, songs: p.songs as SongItem[] }));
-    const localNames = new Set(local.map(x => x.name));
-    // 本地段重算:保留 prev 里的服务器段(名字去重),本地副本优先
-    setPls(prev => [...local, ...prev.filter(x => !x.localId && !localNames.has(x.name))]);
-    if (!serverDirty || !token) return; // lx164:门控改绑定态——缓存渲染不再被 connected 拦(离开内网冷启动 probe 失败→缓存分支永不执行的根因②)
-    // ↓ 绑定即出:缓存先行(离线世同源);联网才补网络拉取
-    const cached = sync.cachedLists();
-    if (cached) {
-      setLoveCount((cached.loveList || []).length);
-      setPls(prev => {
-        const has = new Set(prev.map(x => x.key));
-        return [...prev.filter(x => x.localId), ...(cached.userList || []).filter(u => !has.has(u.id)).map(u => ({
-          key: u.id, name: u.name, count: (u.list || []).length, songs: (u.list || []).map(lxToApp),
-        }))];
-      });
-    }
-    // lx122:mergeLocalLove 已移除——其 additions 推原始 SongItem(无 id 字段)入 loveList,
-    // 服务器收下后 remoteIds 永远匹配不上→每轮再推→指数复制(实锤:1188 条中 1187 条无 id)
-    if (connected) sync.fetchLists().then(s => { // lx164:仅联网拉取;离线用上面的缓存
-      if (!s) return;
-      setLoveCount((s.loveList || []).length);
-      const serverPls = (s.userList || []).map(u => ({
-        key: u.id, name: u.name,
-        count: (u.list || []).length,
-        songs: (u.list || []).map(lxToApp),
-      }));
-      setPls([...local, ...serverPls.filter(u => !localNames.has(u.name))]);
-    }).catch(() => {});
-  }, [connected, token, syncTick, libTick]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // lx101:歌单管理(长按)——本机 library 重命名/删除;同步歌单 fetch+push 服务器 userList
-  const managePl = (pl: { localId?: string; key: string; name: string; count: number; songs?: SongItem[] }) => {
-    if (!pl.localId && isPlatformList(pl.key)) {
-      hdActions.menu(`管理「${pl.name}」`, [
-        { label: '重命名歌单', icon: 'edit', onPress: () => {
-          hdActions.prompt('重命名歌单', { defaultValue: pl.name, onSubmit: async (v: string) => {
-            if (!v || v === pl.name) return;
-            toast((await sync.renameUserList(pl.key, v)) ? '已重命名' : '服务器操作失败');
-          } });
-        } },
-        { label: '删除歌单', icon: 'trash', danger: true, onPress: async () => {
-          toast((await sync.removeUserList(pl.key)) ? '已删除' : '服务器操作失败');
-        } },
-        { label: '复制为可编辑本地副本', icon: 'add', onPress: () => { library.create(pl.name, pl.songs || []); toast(`已创建本地副本「${pl.name}」`); } },
-      ]);
-      return;
-    }
-    hdActions.menu(`管理「${pl.name}」`, [
-      { label: '重命名歌单', icon: 'edit', onPress: () => {
-        hdActions.prompt('重命名歌单', {
-          defaultValue: pl.name,
-          onSubmit: async (v) => {
-            if (!v || v === pl.name) return;
-            if (pl.localId) { void playlistSync.rename(pl.localId, v).then(() => toast('已重命名')); } // lx163:镜像服务器
-            else if (token) { // lx164:绑定态——离线由 sync 层入队补传
-              const ok = await sync.renameUserList(pl.key, v);
-              toast(ok ? '已重命名' : '服务器操作失败');
-            }
-          },
-        });
-      } },
-      { label: '删除歌单', icon: 'trash', danger: true, onPress: async () => {
-        if (pl.localId) { void playlistSync.remove(pl.localId).then(() => toast('已删除')); } // lx163:镜像服务器
-        else if (token) toast((await sync.removeUserList(pl.key)) ? '已删除' : '服务器操作失败'); // lx164:绑定态
-      } },
-    ]);
-  };
-
-  const openPl = (pl: { localId?: string; key: string; name: string; count: number; songs: SongItem[] }) => {
-    railNav('PlaylistDetail', pl.localId
-      ? { localId: pl.localId, title: pl.name, songs: pl.songs }
-      : { title: pl.name, songs: pl.songs, meta: `${pl.count} 首 · 同步歌单`, plKey: pl.key });
-  };
-
-  // lx67:登录后拉"我喜欢的"数量(侧栏展示)——lx91 并入上方歌单 effect,此处留空
-
-  const openFavorites = () => {
-    if (!token) { toast('未登录:登录后同步「我喜欢的」到服务器(本地收藏不受影响)'); return; } // lx184(审计):不强制跳登录页
-    sync.fetchLists().then(s => {
-      if (!s) return;
-      const songs = (s.loveList || []).map(lxToApp);
-      railNav('PlaylistDetail', { title: '我喜欢的', songs, meta: `${songs.length} 首 · 同步收藏${connected ? '' : ' · 离线'}`, love: true });
-    }).catch(() => {});
-  };
-
-  const openHistory = () => {
-    const songs = getRecents().slice(0, 100);
-    if (songs.length) railNav('PlaylistDetail', { title: '播放历史', songs, meta: `${songs.length} 首` });
-  };
-
-  // [产品包HD 批3] 侧栏「我喜欢的」=纯歌列详情(设计 favorites 页:标题+计数+歌行,对包 PlaylistDetail)
-  const openLoves = () => {
-    const lovePl = library.all().find(p => p.name === '我喜欢的');
-    if (lovePl && lovePl.songs.length) railNav('PlaylistDetail', { localId: lovePl.id, title: '我喜欢的', songs: lovePl.songs, meta: `${lovePl.songs.length} 首` });
-    else toast('还没有收藏 —— 播放页点心即可收藏');
-  };
 
   return (
     <View style={[st.screen, { paddingLeft: insets.left, paddingTop: Math.max(insets.top, IS_CAR_DEVICE ? 72 : 0) }]}>
@@ -318,7 +176,7 @@ export function HDMain() {
         ) : null}
         <ScrollView
           style={{ flex: 1, backgroundColor: C.bg }}
-          contentContainerStyle={{ paddingTop: IS_WEB ? 4 : 8, paddingBottom: 10, gap: 2 }}
+          contentContainerStyle={{ paddingTop: IS_WEB ? 4 : 3, paddingBottom: 6, gap: 2 }}
           showsVerticalScrollIndicator={false}
         >
           {!IS_WEB ? (
@@ -330,63 +188,49 @@ export function HDMain() {
             </View>
           ) : null}
 
-          {/* [HTML01 1120 app.js] 侧栏=4 项扁平:推荐/音乐馆/播客/我的——榜单入音乐馆 subnav,我喜欢的/最近播放/媒体库全走「我的」页入口 */}
+          {/* Web 基线 productNavHTML 三组:发现 / 我的音乐 / 曲库(分组标题 product-nav-group) */}
+          <Group label="发现" top={0} />
           <NavItem icon="home" label="为我推荐" active={(innerRoute === 'Tabs' && tab === 0)} first onPress={() => { setTab(0); hdInnerPop(); }} />
-          <NavItem icon="explore" label="探索" active={innerRoute === 'Discover'} onPress={() => railNav('Discover')} />
+          <NavItem icon="search" label="探索" active={innerRoute === 'Discover'} onPress={() => railNav('Discover')} />
           <NavItem icon="ranking" label="榜单" active={innerRoute === 'BoardsSquare'} onPress={() => railNav('BoardsSquare')} />
           <NavItem icon="podcast" label="播客" active={innerRoute === 'Tabs' && tab === 1} onPress={() => { setTab(1); hdInnerPop(); }} />
-          <NavItem icon="heart" label="我喜欢的" active={innerRoute === 'PlaylistDetail' && innerP?.localId === 'loves'} onPress={() => railNav('PlaylistDetail', { title: '我喜欢的', localId: 'loves' })} />
+          <Group label="我的音乐" />
+          <NavItem icon="heart" label="我喜欢的" iconColor={C.heart} active={innerRoute === 'PlaylistDetail' && innerP?.localId === 'loves'} onPress={() => railNav('PlaylistDetail', { title: '我喜欢的', localId: 'loves' })} />
           <NavItem icon="history" label="最近播放" active={innerRoute === 'PlaylistDetail' && innerP?.title === '播放历史'} onPress={() => railNav('PlaylistDetail', { title: '播放历史', history: true })} />
           <NavItem icon="queue" label="我的音乐" active={innerRoute === 'MyLibrary'} onPress={() => railNav('MyLibrary')} />
-          <NavItem icon="server" label="媒体库" active={innerRoute === 'MediaLibs' || innerRoute === 'ProviderBrowse' || innerRoute === 'CloudLibrary' || innerRoute === 'PublicLibrary' || innerRoute === 'LocalLibBrowse' || innerRoute === 'ServerLocalLib'} onPress={() => railNav('MediaLibs')} />
+          <Group label="曲库" />
+          <NavItem icon="library" label="媒体库" active={innerRoute === 'MediaLibs' || innerRoute === 'ProviderBrowse' || innerRoute === 'CloudLibrary' || innerRoute === 'PublicLibrary' || innerRoute === 'LocalLibBrowse' || innerRoute === 'ServerLocalLib'} onPress={() => railNav('MediaLibs')} />
 
         </ScrollView>
-        {/* lx85:设置项不贴底——留出焦点环完整显示空间(老板:太靠底被裁切) */}
-        {/* v1.2.5:web 设置也走 railNav(内页化,侧栏恒固定);TV 保持原 navigate——零行为差异 */}
-        <View style={[st.settingsDock, { paddingBottom: Math.max(botLift, 8) }]}>
-          {/* 1028 车机适配:settingsDock 随播放条同抬(botLift)——车机底部 bar 不再盖设置入口(老板实测⑥) */}        {/* [产品包HD] sidebar-bottom: 账号行+设置+后台 */}
-        <HDTouch style={[st.navItem, { marginBottom: 2 }]} focusStyle={st.navFocus} hoverBg={IS_WEB ? C.hover : false} onPress={() => railNav('Account')}>
-          <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: C.onBrand, fontWeight: '800', fontSize: 13 }}>M</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[st.navLabel, { flex: 0 }]} numberOfLines={1}>我的账号</Text>
-            <Text style={{ color: C.text3, fontSize: 9, marginTop: 1 }}>NextMusic</Text>
-          </View>
-        </HDTouch>
-
-        </View>
       </View>
 
       {/* ===== 内容区(lx84:嵌套栈——内页只在此切换,侧栏恒固定) ===== */}
       <View style={st.body}>
-      {/* [产品包HD] #topbar 84: 面包屑(返回+页名) + 全局搜索 420 + 时钟 */}
-      {IS_WEB ? (
-        <View style={st.hdTop}>
-          <HDTouch style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' }}
-            focusStyle={false} hoverBg={false} onPress={() => hdInnerPop()}>
+      {/* #topbar: 面包屑(内页才显返回) + 全局搜索 + 设置齿轮 + 账号头像 —— 对齐 Web header#topbar(无时钟/主题切换/语音钮) */}
+      <View style={st.hdTop}>
+        {showBack ? (
+          <HDTouch style={st.topIconBtn} focusStyle={st.topIconFocus} hoverBg={false} onPress={() => hdInnerPop()}>
             <Icon name="back" size={18} color={C.text2} />
           </HDTouch>
-          <Text style={{ color: C.text, fontSize: 17, fontWeight: '700', marginLeft: 10 }} numberOfLines={1}>{TOPBAR_NAMES[innerRoute] || '为我推荐'}</Text>
-          <View style={{ flex: 1 }} />
-          <HDTouch style={st.hdSearch} focusStyle={false} hoverBg={false} onPress={() => { setTab(2); hdInnerPop(); }}>
-            <Icon name="search" size={16} color={C.text3} />
-            <Text style={{ color: C.text3, fontSize: 13.5, marginLeft: 8, flex: 1 }}>搜索歌曲、歌手、专辑</Text>
-            <Text style={{ color: C.text3, fontSize: 10, borderWidth: 1, borderColor: C.border, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>⌘K</Text>
-          </HDTouch>
-          {/* [产品包HD 批3补] theme-toggle 主题切换钮(设计 topbar header-actions 实测:语音钮左侧,深色显 sun) */}
-          {IS_WEB ? (
-            <HDTouch style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginLeft: 10 }} focusStyle={false} hoverBg={false}
-              onPress={() => { const cur = settings.get(); settings.set('light', !cur.light); location.reload(); }}>
-              <Icon name={settings.get().light ? 'moon' : 'sun'} size={18} color={C.text2} />
-            </HDTouch>
-          ) : null}
-          <HDTouch style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center', marginLeft: 10 }} focusStyle={false} hoverBg={false} onPress={() => toast('语音搜索（即将上线）')}>
-            <Icon name="wave" size={18} color={C.text2} />
-          </HDTouch>
-          <Text style={{ color: C.text2, fontSize: 13, fontVariant: ['tabular-nums' as never], marginLeft: 16 }}>{clock}</Text>
-        </View>
-      ) : null}
+        ) : null}
+        <Text style={[st.topTitle, showBack && { marginLeft: 10 }]} numberOfLines={1}>{topTitle}</Text>
+        <View style={{ flex: 1 }} />
+        <HDTouch style={st.hdSearch} focusStyle={st.searchFocus} focusBg={C.hover} hoverBg={false} onPress={() => { setTab(2); hdInnerPop(); }}>
+          <Icon name="search" size={16} color={C.text3} />
+          <Text style={{ color: C.text3, fontSize: 13.5, marginLeft: 8, flex: 1 }}>搜索歌曲、歌手、专辑</Text>
+          {IS_WEB ? <Text style={{ color: C.text3, fontSize: 10, borderWidth: 1, borderColor: C.border, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>⌘K</Text> : null}
+        </HDTouch>
+        <HDTouch style={st.topIconBtn} focusStyle={st.topIconFocus} hoverBg={false} title={s.light ? '切换深色主题' : '切换浅色主题'}
+          onPress={() => { settings.set('light', !s.light); if (IS_WEB) hdWebReload(); else hdRestart(playing); }}>
+          <Icon name={s.light ? 'moon' : 'sun'} size={18} color={C.text2} />
+        </HDTouch>
+        <HDTouch style={st.topIconBtn} focusStyle={st.topIconFocus} hoverBg={false} onPress={() => railNav('Settings')}>
+          <Icon name="settings" size={18} color={C.text2} />
+        </HDTouch>
+        <HDTouch style={st.topAccount} focusStyle={st.topAccountFocus} hoverBg={false} onPress={() => railNav('Account')}>
+          <Text style={{ color: C.onBrand, fontWeight: '800', fontSize: 13 }}>M</Text>
+        </HDTouch>
+      </View>
         <NavigationIndependentTree>
         <NavigationContainer ref={hdInnerRef} theme={hdInnerTheme} onStateChange={() => { try { const r = hdInnerRef.getCurrentRoute() as unknown as { name?: string; params?: object } | undefined; setInnerRoute(r?.name || 'Tabs'); setInnerP((r?.params as Record<string, unknown>) || null); } catch { /* ignore */ } }}>
           {/* 坞108:TV 转场必须直切;坞57:fade 有变亮中间态 */}
@@ -396,18 +240,18 @@ export function HDMain() {
             与屏无关的重渲(风暴期 281 次/3s)全部级联进 Tabs 屏;useCallback 只随 tab 变 */}
             <InnerStack.Screen name="Tabs">{tabsChildren}</InnerStack.Screen>
             <InnerStack.Screen name="Player" component={HDPlayerSafe} />
-            <InnerStack.Screen name="Queue" component={withPhoneScale(QueueScreen)} />
+            <InnerStack.Screen name="Queue" component={HDQueueScreen} />
             <InnerStack.Screen name="Route" component={RoutePage} options={{ presentation: 'transparentModal' }} />
-            <InnerStack.Screen name="Comments" component={withPhoneScale(CommentsScreen)} />
+            <InnerStack.Screen name="Comments" component={HDCommentsScreen} />
             <InnerStack.Screen name="PlaylistDetail" component={HDPlaylistDetailScreen} />
             <InnerStack.Screen name="Search" component={withPhoneScale(SearchScreen)} />
             <InnerStack.Screen name="PlayerSettings" component={withPhoneScale(PlayerSettingsScreen)} />
-            <InnerStack.Screen name="ImportPlaylist" component={withPhoneScale(ImportPlaylistScreen)} />
+            <InnerStack.Screen name="ImportPlaylist" component={ImportPlaylistScreen} />
             {/* v3.20:web 全宽 HD 版 Fx(注释放 Navigator 内会炸——lx168 红线,注释放表达式内) */}
             <InnerStack.Screen name="Fx" component={IS_WEB ? HDFxScreen : withPhoneScale(FxScreen)} />
             {/* [D1 WP2] HD 侧授权页——FeatureSheet 升级 CTA 落点(注释独占一行:行尾注释留空格=JSX 字符串子节点,navigator 拒收) */}
             <InnerStack.Screen name="License" component={withPhoneScale(LicenseScreen)} />
-            <InnerStack.Screen name="MediaLibs" component={withPhoneScale(MediaLibsScreen)} />
+            <InnerStack.Screen name="MediaLibs" component={HDLibrary} />
             {/* [KAI 20261008] 云曲库注册补齐(lx168 红线:注释放 Navigator 内会炸,同独占一行才安全) */}
             <InnerStack.Screen name="CloudLibrary" component={withPhoneScale(CloudLibraryScreen)} />
             {/* [产品包HD 批3] 我的音乐=设计稿 mymusic 布局(HDMy),手机版 MyLibraryScreen 退役于 HD 形态 */}
@@ -423,17 +267,16 @@ export function HDMain() {
             <InnerStack.Screen name="PublicLibArtist" component={withPhoneScale(PublicLibArtistRoute)} />
             <InnerStack.Screen name="ArtistFavs" component={withPhoneScale(ArtistFavScreen)} />
             <InnerStack.Screen name="AlbumFavs" component={withPhoneScale(AlbumFavScreen)} />
-            <InnerStack.Screen name="MyFavorites" component={withPhoneScale(MyFavoritesScreen)} />
-            <InnerStack.Screen name="ArtistDetail" component={withPhoneScale(ArtistDetailScreen)} />
-            <InnerStack.Screen name="AlbumDetail" component={withPhoneScale(AlbumDetailScreen)} />
+            <InnerStack.Screen name="ArtistDetail" component={HDArtistDetailScreen} />
+            <InnerStack.Screen name="AlbumDetail" component={HDAlbumDetailScreen} />
             <InnerStack.Screen name="ProviderEdit" component={withPhoneScale(ProviderEditScreen)} />
             <InnerStack.Screen name="ProviderBrowse" component={withPhoneScale(ProviderBrowseRoute)} />
             <InnerStack.Screen name="ProviderDetail" component={withPhoneScale(ProviderDetailScreen)} />
-            <InnerStack.Screen name="Downloads" component={withPhoneScale(DownloadsScreen)} />
-            <InnerStack.Screen name="BoardsSquare" component={withPhoneScale(BoardsSquareScreen)} />
+            <InnerStack.Screen name="Downloads" component={HDDownloadsScreen} />
+            <InnerStack.Screen name="BoardsSquare" component={HDBoards} />
             <InnerStack.Screen name="Discover" component={HDDiscover} />
-            <InnerStack.Screen name="DeviceMusic" component={withPhoneScale(DeviceMusicScreen)} />
-            <InnerStack.Screen name="Sources" component={withPhoneScale(SourcesScreen)} />
+            <InnerStack.Screen name="DeviceMusic" component={HDDeviceMusicScreen} />
+            <InnerStack.Screen name="Sources" component={SourcesScreen} />
             <InnerStack.Screen name="Account" component={withPhoneScale(AccountScreen)} />
             {/* v1.2.5 桌面:设置族内页化(老板:设置也作为内页加载,左边导航固定);TV 不注册,仍走根栈全屏 */}
             {IS_WEB ? (
@@ -473,19 +316,6 @@ export function HDMain() {
 // lx91:懒挂载——首访才渲染(冷启动只挂 Home,不再四 tab 同时开火 8+ 网络请求);访问后保持存活
 function TabsHost({ tab, setTab }: { tab: number; setTab: (i: number) => void }) {
   const [visited, setVisited] = useState<number[]>([0]);
-  const [pbCollect, setPbCollect] = useState<import('../services/server').SongItem | null>(null);
-  const [innerRoute, setInnerRoute] = useState<string>('Tabs'); // 常驻 bar 按内页路由显隐(Player 时隐藏)
-  const [providerAccts, setProviderAccts] = useState<import('../services/providers').ProviderAcct[]>([]);
-  useEffect(() => {
-    // v3.26(老板:页面定时抖):轮询结果无变化不 setState——providers.all() 每次新数组引用引发整树重渲+Icon svg 全量重挂
-    const upd = () => {
-      const next = (providers as unknown as { all: () => import('../services/providers').ProviderAcct[] }).all();
-      setProviderAccts(prev => (prev.length === next.length && prev.every((p, i) => p === next[i] || p?.id === next[i]?.id)) ? prev : next);
-    };
-    upd();
-    const t = setInterval(upd, 3000); // 轻轮询(连接/删除后侧栏即时反映)
-    return () => clearInterval(t);
-  }, []); // lx148:播放条收藏面板(全屏层)
   useEffect(() => { setVisited(v => (v.includes(tab) ? v : [...v, tab])); }, [tab]);
   return (
     <View style={{ flex: 1 }}>
@@ -495,33 +325,20 @@ function TabsHost({ tab, setTab }: { tab: number; setTab: (i: number) => void })
         <View style={[st.tabHost, tab !== 2 && st.tabOff]}>{visited.includes(2) ? <HDSearch /> : null}</View>
         <View style={[st.tabHost, tab !== 3 && st.tabOff]}>{visited.includes(3) ? <HDBoards /> : null}</View>
       </View>
-      {pbCollect ? <View style={{ position: 'absolute', top: 0, bottom: 0, left: -H.sidebar, right: 0, zIndex: 999 }}><HDCollect song={pbCollect} onClose={() => setPbCollect(null)} /></View> : null}
     </View>
   );
 }
 
 function Group({ label, top = 4 }: { label: string; top?: number }) {
-  return <Text style={[st.group, { marginTop: top + 5 }, IS_WEB && { paddingHorizontal: 18 }]}>{label}</Text>;
+  return <Text style={[st.group, { marginTop: top + 1 }, IS_WEB && { paddingHorizontal: 18 }]}>{label}</Text>;
 }
 
-function NavItem({ icon, label, active, first, child, onPress }: { icon: string; label: string; active?: boolean; first?: boolean; child?: boolean; onPress: () => void }) {
+function NavItem({ icon, label, active, first, child, iconColor, onPress }: { icon: string; label: string; active?: boolean; first?: boolean; child?: boolean; iconColor?: string; onPress: () => void }) {
   return (
     <HDTouch style={[st.navItem, child && st.navItemChild, active && st.navItemOn]} focusStyle={st.navFocus} hoverBg={IS_WEB && !active ? C.hover : false} hasTVPreferredFocus={first}
       onPress={onPress}>
-      <Icon name={icon as never} size={16} color={C.text} />
+      <Icon name={icon as never} size={16} color={iconColor || C.text} />
       <Text style={[st.navLabel, active && { fontWeight: '700', color: C.text }]} numberOfLines={1}>{label}</Text>
-    </HDTouch>
-  );
-}
-
-function PlItem({ name, count, add, active, onPress, onLongPress }: { name: string; count?: number; add?: boolean; active?: boolean; onPress: () => void; onLongPress?: () => void }) {
-  // 桌面版同构:单行(图标块 + 名字),计数折进后缀,保证文字与图标严格垂直居中
-  return (
-    <HDTouch style={[st.plItem, active && st.navItemOn]} focusStyle={st.navFocus} hoverBg={IS_WEB && !active ? C.hover : false} onPress={onPress} onLongPress={onLongPress}>
-      {add
-        ? <View style={st.plAddChip}><Icon name="add" size={12} color={C.text3} /></View>
-        : <View style={st.plChip}><Icon name="music" size={10} color={active ? C.text : C.text3} /></View>}
-      <Text style={[st.plName, active && { fontWeight: '700', color: C.text }]} numberOfLines={1}>{name}{count != null ? ` · ${count}` : ''}</Text>
     </HDTouch>
   );
 }
@@ -556,6 +373,9 @@ function HDPlayBar({ onCollect }: { onCollect?: (s: import('../services/server')
           <Text style={st.pbTitle} numberOfLines={1}>{current?.name ?? '未在播放'}</Text>
           <Text style={st.pbSub} numberOfLines={1}>{current ? `${IS_CAR_DEVICE && duration > 0 ? `${fmtSec(duration)} · ` : ''}${current.singer}${current.albumName ? ` · ${current.albumName}` : ''}` : '从「探索」搜索或点击歌单开始'}</Text>
         </View>
+        <HDTouch style={st.tool} focusStyle={st.toolFocus} hoverBg={IS_WEB ? C.hover : false} onPress={() => current && onCollect?.(current)}>
+          <Icon name="heart" size={18} color={faved ? C.heart : C.text2} />
+        </HDTouch>
       </View>
 
       {/* 中:控件 + 进度(两行同宽对齐——v1.1.6 修错位) */}
@@ -595,23 +415,17 @@ function HDPlayBar({ onCollect }: { onCollect?: (s: import('../services/server')
         ) : null}
       </View>
 
-      {/* 右:收藏(点按弹选歌单面板,对齐手机端)·下载 */}
+      {/* 右:队列 · 下载 · 评论 · 全屏(对齐 Web #hd-bar-tools;收藏心形在左栏,音效进播放页/设置) */}
       <View style={st.pbRight}>
-        <HDTouch style={st.tool} focusStyle={st.toolFocus} hoverBg={IS_WEB ? C.hover : false} onPress={() => current && onCollect?.(current)}>
-          <Icon name="heart" size={14} color={faved ? C.brand : C.text2} />
-        </HDTouch>
-        <HDTouch style={st.tool} focusStyle={st.toolFocus} hoverBg={IS_WEB ? C.hover : false} onPress={dlCurrent} title="下载">
-          <Icon name="download" size={14} color={C.text2} />
-        </HDTouch>
         <HDTouch style={st.tool} focusStyle={st.toolFocus} hoverBg={IS_WEB ? C.hover : false} onPress={() => hdNav()?.navigate('Queue')}>
           <Icon name="queue" size={14} color={C.text2} />
           {queue.length ? <View style={st.badge}><Text style={st.badgeText}>{queue.length > 99 ? '99' : queue.length}</Text></View> : null}
         </HDTouch>
+        <HDTouch style={st.tool} focusStyle={st.toolFocus} hoverBg={IS_WEB ? C.hover : false} onPress={dlCurrent} title="下载">
+          <Icon name="download" size={14} color={C.text2} />
+        </HDTouch>
         <HDTouch style={st.tool} focusStyle={st.toolFocus} hoverBg={IS_WEB ? C.hover : false} onPress={() => hdNav()?.navigate('Comments')}>
           <Icon name="comments" size={14} color={C.text2} />
-        </HDTouch>
-        <HDTouch style={st.tool} focusStyle={st.toolFocus} hoverBg={IS_WEB ? C.hover : false} onPress={() => hdNav()?.navigate('Fx')}>
-          <Icon name="sliders" size={14} color={C.text} />
         </HDTouch>
         <HDTouch style={st.tool} focusStyle={st.toolFocus} hoverBg={IS_WEB ? C.hover : false} onPress={() => hdNav()?.navigate('Player')}>
           <Icon name="fullscreen" size={14} color={C.text} />
@@ -624,11 +438,11 @@ function HDPlayBar({ onCollect }: { onCollect?: (s: import('../services/server')
 const st = StyleSheet.create({
   navItemChild: { paddingLeft: 34 }, // [库族重设计v1 PartA] 子行统一缩进(与第三方现行 34 一致,不发明新值)
   screen: { flex: 1, flexDirection: 'column' as const, backgroundColor: C.bg }, // [产品包HD 批3] 纵向:上层行(侧栏+内容)+全宽播放条(设计 #app flex-col + #hdPlaybar 拉通)
-  sidebarWrap: { width: H.sidebar, backgroundColor: C.glass, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: C.border },
+  sidebarWrap: { width: H.sidebar, backgroundColor: '#161616', borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: C.border }, // [1129] 对齐 Web --nav-surface #161616(去 glass 75% 透明)
   // v1.1.9 web:侧栏常驻最顶层(内页卡片 marginLeft 让位,zIndex 保证转场时侧栏不被卡片盖住)
   sidebarWrapWeb: { position: 'relative', zIndex: 50, width: 238, backgroundColor: C.bg, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: C.border }, // [产品包HD] #hdSidebar 238
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 6, paddingBottom: 12 },
-  logoMark: { width: 38, height: 41 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 2, paddingBottom: 4 },
+  logoMark: { width: 34, height: 36 },
   logoText: { color: C.onBrand, fontSize: 13, fontWeight: '800' },
   brandName: { color: C.text, fontSize: 15, fontWeight: '800' },
   // v1.2.5 桌面品牌行(老板:brand 在导航占太高)——win/linux 顶入 36px 轨道,mac 在轨道下方紧凑行;
@@ -638,25 +452,26 @@ const st = StyleSheet.create({
   logoMarkRail: { width: 16, height: 17.5 }, // 槽位=nav icon 16px,文字起点与导航严格对齐(老板:logo 后没对齐)
   logoMarkMac: { width: 18, height: 19.75 }, // mac 轨道区稍大,仍对齐 nav 槽
   brandNameWeb: { color: C.text, fontSize: 13.5, fontWeight: '800', letterSpacing: 0.2 },
-  settingsDock: { paddingHorizontal: 0, paddingVertical: 6 },
-  group: { fontSize: 10, color: C.text3, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, letterSpacing: 1.5, fontWeight: '700' }, // [产品包HD] product-nav-group
-  navItem: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, paddingHorizontal: 12, height: 48, borderRadius: 10 }, // [产品包HD] tab 行 48/边距 16(1104 车机 48 同律)
+  group: { fontSize: 11, color: C.text3, paddingHorizontal: 14, paddingTop: 2, paddingBottom: 1, letterSpacing: 1, fontWeight: '600' }, // Web product-nav-group:11px/.07em/text3;TV 540dp 高收上距保 8 项首屏全显
+  navItem: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginVertical: 1, paddingHorizontal: 12, height: 38, borderRadius: 10 }, // Web .tab min-height44px×0.75≈33dp;行高压到 38,行间 1dp 分隔避免边界粘连误触
   navItemOn: { backgroundColor: C.brandDim },
   navFocus: { borderWidth: 2, borderColor: C.brand, borderRadius: 9 },
   navLabel: { color: C.text, fontSize: H.font.md, fontWeight: '500', flex: 1 }, // [老板 1011 15:35 浅色] text2→text:浅色下侧栏标签太浅;层级靠字重500/700+brandDim底
-  plItem: { flexDirection: 'row', alignItems: 'center', gap: 9, marginHorizontal: 8, paddingHorizontal: 10, height: 35, borderRadius: 9 },
-  plChip: { width: 20, height: 20, borderRadius: 6, backgroundColor: C.grad1, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
-  plAddChip: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
-  plName: { color: C.text, fontSize: H.font.sm, flex: 1 }, // [老板 1011 15:35 浅色] text2→text:与 navLabel 同步
   body: { flex: 1 },
-  hdTop: { height: 84, flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: 24, backgroundColor: C.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border }, // [产品包HD] #topbar 84
+  hdTop: { height: 64, flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: 24, backgroundColor: C.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border }, // Web --header 74 CSS×0.75≈56,留余量 64
+  topIconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginLeft: 10 }, // Web .topbar-icon 44
+  topTitle: { color: C.text, fontSize: 17, fontWeight: '700' },
+  topAccount: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center', marginLeft: 10 }, // Web .topbar-account 圆钮
+  topIconFocus: { borderWidth: 2, borderColor: C.brand, borderRadius: 12 },
+  topAccountFocus: { borderWidth: 2, borderColor: '#ffffff', borderRadius: 19 },
+  searchFocus: { borderWidth: 2, borderColor: C.brand, borderRadius: 10 },
   hdSearch: { flexDirection: 'row' as const, alignItems: 'center' as const, width: 420, height: 44, borderRadius: 10, backgroundColor: C.surface2, paddingHorizontal: 14 }, // [产品包HD] global-search 420x44
   tabStack: { flex: 1 },
   tabHost: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   tabOff: { display: 'none' as const, elevation: 0 },
   // 播放条(批3:设计 #hdPlaybar——实底非磨砂/100h@web/三段 grid 1fr 1.3fr 1fr → RN flex 比例)
   playbar: {
-    height: IS_WEB ? 100 : H.playbar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: IS_WEB ? 24 : 14, gap: IS_WEB ? 24 : 12,
+    height: IS_WEB ? 100 : H.playbar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: IS_WEB ? 24 : 18, gap: IS_WEB ? 24 : 18,
     backgroundColor: C.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border,
   },
   pbLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },

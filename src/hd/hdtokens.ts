@@ -2,6 +2,12 @@
 // 映射:桌面 150% zoom 在 1920x1080 TV = 1280x720 CSS 视口;TV dp 视口 960x540 → 系数 0.75
 // 色彩:默认深色(桌面深色主题原值);vc81 起支持浅色+强调色(与手机/桌面同规则,重启生效)
 import { settings } from '../services/settings';
+import { PixelRatio } from 'react-native';
+
+// [老板令1129 第二轮] TV(density>=2)物理尺寸与 web 1:1:css px / (density/160) = dp → 物理 px = web css px
+// 1x 车机保持 0.75 原观感(零回归)。只改 H 常量数值,组件层零改动。
+const _DENS = PixelRatio.get();
+const _K = _DENS >= 2 ? (160 / _DENS) : 0.75;
 
 export const C: Record<string, string> = {
   brand: '#1ED760',
@@ -93,18 +99,18 @@ export type UiScale = (typeof UI_SCALES)[number];
 const scaleOf = (s: string | undefined): number => (s === '90%' ? 0.9 : s === '110%' ? 1.1 : s === '125%' ? 1.25 : s === '150%' ? 1.5 : 1); // 1028 老板令:加 150% 档(车机默认)
 
 export const H = {
-  // 字号(桌面 px × 0.75 × 缩放)
-  font: { xs: 9, sm: 10, md: 11, lg: 12, xl: 15, hero: 21 },
-  // 触点:遥控/车机最低可用
-  touch: 44,
-  // 行高(歌曲行)
-  row: 46,
-  // 侧栏宽(232×0.75)
-  sidebar: 174,
-  // 播放条高(84×0.75)
-  playbar: 64,
-  // 圆角
-  radius: { card: 11, row: 8, pill: 999 },
+  // 字号(桌面 css px;TV 2x=_K 0.5 → 6dp=12px 物理=web 12px)
+  font: { xs: 12 * _K, sm: 13.5 * _K, md: 15 * _K, lg: 16 * _K, xl: 20 * _K, hero: 28 * _K },
+  // 触点:遥控/车机最低可用(css 58)
+  touch: 58 * _K,
+  // 行高(歌曲行, css 61)
+  row: 61 * _K,
+  // 侧栏宽(css 232; TV 2x=116dp=232px 物理=web 1:1)
+  sidebar: 232 * _K,
+  // 播放条高(css 84)
+  playbar: 84 * _K,
+  // 圆角(css card 15 / row 11)
+  radius: { card: 15 * _K, row: 11 * _K, pill: 999 },
 };
 
 // 按 uiScale 重算 H(H 保持同一引用,属性覆写——引用处 import { H } 不变)
@@ -113,13 +119,13 @@ export const H = {
 export function applyHdScale(uiScale?: string) {
   if (Platform.OS === 'web') return;
   const k = scaleOf(uiScale);
-  const f = { xs: 9, sm: 10, md: 11, lg: 12, xl: 15, hero: 21 };
-  (Object.keys(f) as (keyof typeof f)[]).forEach(key => { H.font[key] = f[key] * k; });
-  H.touch = 44 * k;
-  H.row = 46 * k;
-  H.sidebar = 174 * k;
-  H.playbar = 64 * k;
-  H.radius = { card: 11 * k, row: 8 * k, pill: 999 };
+  const f = { xs: 12, sm: 13.5, md: 15, lg: 16, xl: 20, hero: 28 }; // css px 基准(与 H 同源)
+  (Object.keys(f) as (keyof typeof f)[]).forEach(key => { H.font[key] = f[key] * _K * k; });
+  H.touch = 58 * _K * k;
+  H.row = 61 * _K * k;
+  H.sidebar = 232 * _K * k;
+  H.playbar = 84 * _K * k;
+  H.radius = { card: 15 * _K * k, row: 11 * _K * k, pill: 999 };
 }
 
 export const fmtSec = (s: number) =>
