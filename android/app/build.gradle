@@ -100,8 +100,8 @@ android {
         applicationId "com.mubeyworks.nextmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 222
-        versionName "1.7.0" // v1.7.0-vc222(1129#7: 为你推荐 1:1——素卡 4 列/cv aspect1 r10/nm14·550/ar11)
+        versionCode 223
+        versionName "1.7.0" // v1.7.0-vc223(1129#8: 首页 1:1 结构复刻 pgHome(全部)——mix-grid/常听常新/quick 3×2/最近播放 rail/我的歌单墙)
     }
     // 多架构分发：GitHub Release 只放编译产物（armeabi-v7a/arm64-v8a/x86/x86_64 + universal 兑底）
     splits {
