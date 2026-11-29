@@ -7,7 +7,7 @@ import { PixelRatio } from 'react-native';
 // [老板令1129 第二轮] TV(density>=2)物理尺寸与 web 1:1:css px / (density/160) = dp → 物理 px = web css px
 // 1x 车机保持 0.75 原观感(零回归)。只改 H 常量数值,组件层零改动。
 const _DENS = PixelRatio.get();
-const _K = _DENS >= 2 ? (160 / _DENS) : 0.75;
+const _K = 0.75; // [1129#3 二分] 恒 0.75 测代码结构;确认后再启用密度分支
 
 export const C: Record<string, string> = {
   brand: '#1ED760',

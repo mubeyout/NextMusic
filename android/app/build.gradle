@@ -100,8 +100,8 @@ android {
         applicationId "com.mubeyworks.nextmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 217
-        versionName "1.7.0" // v1.7.0-vc217(1129#2: H 密度条件化(TV=css/2)+侧栏#161616——安全小步法)
+        versionCode 218
+        versionName "1.7.0" // v1.7.0-vc218(1129#3: 二分——_K 恒 0.75 排查黑屏根因)
     }
     // 多架构分发：GitHub Release 只放编译产物（armeabi-v7a/arm64-v8a/x86/x86_64 + universal 兑底）
     splits {
