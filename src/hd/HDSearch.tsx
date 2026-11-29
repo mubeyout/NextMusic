@@ -1,13 +1,13 @@
 // HD 探索页 —— 桌面版 DiscoverScreen 结构:五源 pill + 搜索框 + 序号结果行
-import React, { ComponentRef, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FocusBridge } from './HDMain';
-import { View, Text, StyleSheet, ScrollView, TextInput, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../theme/Icon';
 import { subSearchSeed, takeSearchSeed } from '../state/searchSeed'; // [老板 1110] 播放页点歌手种词直达
-import LinearGradient from 'react-native-linear-gradient';
-import { C, H, shadowStyleOf } from './hdtokens';
+import { C, H  } from './hdtokens';
 import { HDTouch } from './HDTouch';
+import { HDGrid } from './HDGrid';
 import { HDSongRow } from './HDSongRow';
 import { usePlayer } from '../state/PlayerProvider';
 import { useApp } from '../state/AppState';
@@ -30,28 +30,17 @@ const SOURCES: { id: SearchSrc; label: string }[] = [
 ];
 type SearchSrc = 'kw' | 'kg' | 'wy' | 'tx' | 'mg';
 
-// lx134:探索页空闲态内容
+// 空闲态:热门歌手(头像真照片缓存 MMKV,兜底首字)
 const HOT_ARTISTS = [
   { n: '周杰伦', c: '#7C4DFF' }, { n: '林俊杰', c: '#3F8CFF' }, { n: '邓紫棋', c: '#FF5A76' },
   { n: '陈奕迅', c: '#0FA3A3' }, { n: '薛之谦', c: '#FF8A3D' }, { n: 'Taylor Swift', c: '#8E44AD' },
-  { n: '王菲', c: '#E91E8C' }, { n: '陶喆', c: '#1ED760' },
 ];
-const GENRES = ['华语流行', '粤语经典', '摇滚', '民谣', '电子', '古风', '爵士', '嘻哈', '轻音乐', '影视原声', 'K-POP', '乡村'];
-// lx164(老板:HD 探索补齐手机端内容)——热门主题大卡/按场景/按语言
-const THEME_CARDS = [
-  { zh: '流行', en: 'POP', from: '#852e52', to: '#401438' },
-  { zh: '摇滚', en: 'ROCK', from: '#85331a', to: '#33171f' },
-  { zh: '电子', en: 'ELECTRONIC', from: '#146b85', to: '#142e52' },
-  { zh: '嘻哈', en: 'HIP-HOP', from: '#733894', to: '#241f47' },
-  { zh: '爵士', en: 'JAZZ', from: '#1f7a57', to: '#14382e' },
-  { zh: '古典', en: 'CLASSICAL', from: '#7a591f', to: '#332414' },
-];
-const SCENES = ['通勤', '学习', '运动', '派对', '睡眠', '旅行'];
-const LANGS = ['华语', '欧美', '日韩', '拉丁'];
 const artistImgKv = createMMKV({ id: 'nextmusic-hd-artist-img' });
 const searchHistKv = createMMKV({ id: 'nextmusic-hd-search-history' });
 
 const HOT_WORDS = ['晴天', '后来', '海阔天空', '孤勇者', '起风了', '稻香', '红日', '月半小夜曲', '泡沫', '岁月神偷'];
+// 排行序号三色循环(对齐 screens.css:93-95 默认紫/偶数粉/三倍数绿)
+const TREND_COLORS = ['#ab98df', '#d795b0', '#9fc8b1'];
 
 export function HDSearch() {
   // lx139:热门歌手真照片头像——搜每位歌手取首曲封面缓存 MMKV
@@ -86,7 +75,6 @@ export function HDSearch() {
   const [albums, setAlbums] = useState<{ id: string; name: string; singer?: string; img?: string; source?: string }[] | null>(null);
   const [results, setResults] = useState<SongItem[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [weekly, setWeekly] = useState<SongItem[]>([]); // lx164:本周精选(TOP500 前 8)
   const [err, setErr] = useState<string | null>(null);
 
   // [产品包HD 批3] 最近搜索历史(设计: 空闲态首区,MMKV 持久前 6)
@@ -97,6 +85,9 @@ export function HDSearch() {
     const t = w.trim(); if (!t) return;
     setHistory(prev => { const next = [t, ...prev.filter(x => x !== t)].slice(0, 6); searchHistKv.set('search.history', JSON.stringify(next)); return next; });
   };
+  const clearHistory = () => { setHistory([]); searchHistKv.remove('search.history'); };
+  // 点热门歌手:切歌手类型并直达搜索
+  const searchArtist = (name: string) => { setKw(name); addHistory(name); setMode('singer'); setSingers(null); search(name, 'singer'); };
 
   const search = async (q: string, m = mode) => {
     const query = q.trim();
@@ -133,21 +124,11 @@ export function HDSearch() {
   useEffect(() => subSearchSeed(q => { setKw(q); search(q); }), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const q = takeSearchSeed(); if (q) { setKw(q); search(q); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // lx164:本周精选 = TOP500 前 8(与手机探索页同源)
-  useEffect(() => {
-    if (weekly.length) return;
-    lxapi.leaderboardBoards().then(bs => {
-      const top = bs.find(b => /TOP/i.test(b.name)) || bs[0];
-      if (!top) return;
-      lxapi.leaderboardList(top.bangid).then(list => setWeekly((list || []).slice(0, 8)));
-    }).catch(() => {});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
     <View style={st.screen}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: Math.max(Math.min(insets.top, 16), 14), paddingHorizontal: IS_WEB ? 42 : 22, paddingBottom: 26, gap: SP.xl }}
+        contentContainerStyle={{ paddingTop: Math.max(Math.min(insets.top, 16), 14), paddingHorizontal: IS_WEB ? 42 : 31.5, paddingBottom: 26, gap: SP.xl }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -185,13 +166,18 @@ export function HDSearch() {
           ) : null}
         </View>
 
-        {/* [产品包HD 批3 1:1] 空闲态=最近搜索+热门搜索 chips(设计 search-history: 44h/r22/#232323/15px);
-            探索类内容(歌手/主题/场景/语言/精选/分类)已归位探索页(HDDiscover),此页只做搜索 */}
+        {/* 空闲态:最近搜索 + 热门搜索排行卡 + 从歌手开始(对齐 screens.js productSearchResults 空态) */}
         {results == null && !kw.trim() ? (
           <View style={{ gap: SP.section, marginTop: 6 }}>
             {history.length ? (
               <View style={{ gap: SP.lg }}>
-                <Text style={st.secTitle}>最近搜索</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SP.md }}>
+                  <Text style={st.secTitle}>最近搜索</Text>
+                  <View style={{ flex: 1 }} />
+                  <HDTouch focusStyle={{ borderWidth: 1.5, borderColor: C.brand, borderRadius: 6 }} onPress={clearHistory}>
+                    <Text style={st.clearHist}>清空记录</Text>
+                  </HDTouch>
+                </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                   {history.map(w => (
                     <HDTouch key={w} style={st.histChip} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 22 }} onPress={() => { setKw(w); search(w); }}>
@@ -201,15 +187,42 @@ export function HDSearch() {
                 </View>
               </View>
             ) : null}
+
             <View style={{ gap: SP.lg }}>
-              <Text style={st.secTitle}>热门搜索</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                {HOT_WORDS.map(w => (
-                  <HDTouch key={w} style={st.histChip} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 22 }} onPress={() => { addHistory(w); setKw(w); search(w); }}>
-                    <Text style={st.histText} numberOfLines={1}>{w}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SP.sm }}>
+                <Text style={st.secTitle}>热门搜索</Text>
+                <Text style={st.secHint}>从这些名字开始</Text>
+              </View>
+              <HDGrid min={200} gap={10} maxCols={3}>
+                {HOT_WORDS.map((w, i) => (
+                  <HDTouch key={w} style={st.trendCard} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 10 }}
+                    onPress={() => { addHistory(w); setKw(w); search(w); }}>
+                    <Text style={[st.trendIdx, { color: TREND_COLORS[i % 3] }]}>{String(i + 1).padStart(2, '0')}</Text>
+                    <Text style={st.trendText} numberOfLines={1}>{w}</Text>
+                    <Icon name="chevronright" size={15} color={C.text3} />
                   </HDTouch>
                 ))}
-              </View>
+              </HDGrid>
+            </View>
+
+            <View style={{ gap: SP.lg }}>
+              <Text style={st.secTitle}>从歌手开始</Text>
+              <HDGrid min={130} gap={12} maxCols={6}>
+                {HOT_ARTISTS.map(a => {
+                  const img = artistImgs[a.n];
+                  return (
+                    <HDTouch key={a.n} style={st.artistTile} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 12 }}
+                      onPress={() => searchArtist(a.n)}>
+                      {img
+                        ? <Image source={{ uri: img }} style={st.artistAvatar} />
+                        : <View style={[st.artistAvatar, { backgroundColor: a.c, alignItems: 'center', justifyContent: 'center' }]}>
+                            <Text style={st.artistGlyph}>{a.n[0]}</Text>
+                          </View>}
+                      <Text style={st.artistName} numberOfLines={1}>{a.n}</Text>
+                    </HDTouch>
+                  );
+                })}
+              </HDGrid>
             </View>
           </View>
         ) : null}
@@ -276,10 +289,10 @@ export function HDSearch() {
 }
 
 const st = StyleSheet.create({
-  histChip: { paddingHorizontal: 20, height: IS_WEB ? 44 : 38, borderRadius: 22, backgroundColor: '#232323', alignItems: 'center', justifyContent: 'center' },
+  histChip: { paddingHorizontal: 10, height: IS_WEB ? 44 : 22, borderRadius: 8, backgroundColor: '#232323', alignItems: 'center', justifyContent: 'center' }, // [1129] web search-history: radius8 css/2
   histText: { color: '#B3B3B3', fontSize: IS_WEB ? 15 : H.font.md },
   screen: { flex: 1, backgroundColor: C.bg },
-  pill: { borderRadius: H.radius.pill, paddingHorizontal: 11, height: 26, backgroundColor: C.elev, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  pill: { borderRadius: H.radius.pill, paddingHorizontal: 9, height: IS_WEB ? 36 : 18, backgroundColor: C.elev, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }, // [1129] web tabs 36px 胶囊 css/2
   pillOn: { backgroundColor: C.brand, borderColor: C.brand },
   pillFocus: { borderWidth: 2, borderColor: C.brand, borderRadius: H.radius.pill },
   pillLabel: { color: C.text2, fontSize: H.font.sm },
@@ -320,4 +333,9 @@ const st = StyleSheet.create({
   resRound: { width: 42, height: 42, borderRadius: 21 },
   resSquare: { width: 42, height: 42, borderRadius: 7 },
   resName: { flex: 1, color: C.text, fontSize: H.font.md, fontWeight: FW.semibold },
+  clearHist: { color: C.text3, fontSize: H.font.sm, paddingVertical: 4, paddingHorizontal: 6 },
+  trendCard: { flexDirection: 'row', alignItems: 'center', gap: SP.md, minHeight: 57, paddingHorizontal: 15, backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, borderRadius: 10 },
+  trendIdx: { fontSize: FS.lg, fontWeight: FW.heavy, fontVariant: ['tabular-nums'] },
+  trendText: { flex: 1, color: C.text, fontSize: H.font.md, fontWeight: FW.semibold },
+  artistTile: { paddingVertical: 14, paddingHorizontal: 10, borderRadius: 12, backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, alignItems: 'center', gap: SP.md },
 });
