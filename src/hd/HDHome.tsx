@@ -146,17 +146,18 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
       showsVerticalScrollIndicator={false}
     >
       {/* intro：问候(大字+副标) + 全部/音乐/播客 pill(独立行;HD 档 small-brand 标记 Web CSS 隐藏,不渲染) */}
-      <View style={{ gap: 10, marginBottom: 4 }}>
-        <View style={{ gap: 3 }}>
-          <Text style={{ color: C.text, fontSize: IS_WEB ? 27 : 20.25, fontWeight: '600', letterSpacing: -0.8 }}>{greet}</Text>
-          <Text style={{ color: C.text2, fontSize: IS_WEB ? 13 : 9.75, marginTop: 6 }}>从熟悉的旋律，开始今天</Text>
+      {/* [1129#5 布局对齐] intro 数值 css/2(TV 物理=web px): h1 26px/副标 12px/pill 36px 胶囊 14px——hd.css home-filters */}
+      <View style={{ gap: 5, marginBottom: 8 }}>
+        <View style={{ gap: 1.5 }}>
+          <Text style={{ color: C.text, fontSize: IS_WEB ? 26 : 13, fontWeight: '600', letterSpacing: -0.4 }}>{greet}</Text>
+          <Text style={{ color: C.text2, fontSize: IS_WEB ? 12 : 6, marginTop: 3 }}>从熟悉的旋律，开始今天</Text>
         </View>
-        <View style={{ flexDirection: 'row', gap: 9 }}>
+        <View style={{ flexDirection: 'row', gap: 4 }}>
           {(['全部', '音乐', '播客'] as const).map(t => (
-            <HDTouch key={t} style={{ paddingHorizontal: 18, height: IS_WEB ? 32 : 24, borderRadius: 9, backgroundColor: homeTab === t ? C.brand : C.surface, alignItems: 'center', justifyContent: 'center' }}
-              focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 9 }}
+            <HDTouch key={t} style={{ paddingHorizontal: 9, height: IS_WEB ? 36 : 18, borderRadius: 999, backgroundColor: homeTab === t ? C.brand : C.surface, alignItems: 'center', justifyContent: 'center' }}
+              focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 999 }}
               onPress={() => { if (t === '播客') { hdNav()?.navigate('Tabs' as never) || hdNav()?.navigate('PodcastTab' as never); return; } setHomeTab(t); }}>
-              <Text style={{ color: homeTab === t ? '#111214' : C.text2, fontSize: IS_WEB ? 14 : 10.5, fontWeight: homeTab === t ? '600' : '500' }}>{t}</Text>
+              <Text style={{ color: homeTab === t ? '#111214' : C.text2, fontSize: IS_WEB ? 14 : 7, fontWeight: homeTab === t ? '600' : '500' }}>{t}</Text>
             </HDTouch>
           ))}
         </View>
@@ -166,7 +167,7 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
       <View style={{ flexDirection: 'row', gap: IS_WEB ? 16 : 12 }}>
         <HDTouch activeOpacity={0.92} onPress={playDaily} zoom={1.01}
           focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 18 }}
-          style={{ flex: 1.5, height: IS_WEB ? 200 : 150, borderRadius: 18, overflow: 'hidden', backgroundColor: '#063e45', borderWidth: 1, borderColor: 'rgba(255,255,255,.05)' }}>
+          style={{ flex: 1.45, height: IS_WEB ? 200 : 150, borderRadius: 18, overflow: 'hidden', backgroundColor: '#063e45', borderWidth: 1, borderColor: 'rgba(255,255,255,.05)' }}>
           {recPls[0]?.img ? <Image source={{ uri: recPls[0].img }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" /> : <Image source={artSky} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />}
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(16,37,30,.55)' }} />
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingTop: IS_WEB ? 25 : 18.75, paddingLeft: IS_WEB ? 28 : 21, paddingBottom: IS_WEB ? 62 : 46.5 }}>
@@ -218,7 +219,7 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
 
       {/* 我的歌单 / 最近播放 双栏 */}
       <View style={{ flexDirection: 'row', gap: IS_WEB ? 28 : 21, marginTop: IS_WEB ? 12 : 9 }}>
-        <View style={{ flex: 4, gap: SP.lg }}>
+        <View style={{ flex: 3, gap: SP.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SP.sm }}>
             <Text style={st.secTitle}>我的歌单</Text>
             <View style={{ flex: 1 }} />
