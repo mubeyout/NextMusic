@@ -259,9 +259,9 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
 
 // [1129 对齐 Web quick-card] 四色 tint:web nth-child 1-4 的 --quick-tint(#343c2f/#47303b/#3f354d/#293d47)
 const PICK_TINTS = ['#343c2f', '#47303b', '#3f354d', '#293d47'];
+// [1129#9 1:1 web listening-pick] b15·600/small10 #ffffffc4/封面58 r10——css/2
 function ListeningPick({ pick, tone }: { pick: { title: string; sub: string; img?: string; fallback: ImageSourcePropType; onPress: () => void }; tone?: number }) {
   return (
-    {/* [1129#9 1:1 web listening-pick] b15·600/small10 #ffffffc4/封面58 r10——css/2 */}
     <HDTouch activeOpacity={0.92} onPress={pick.onPress} zoom={1.01}
       focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 7.5 }}
       style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: IS_WEB ? 18 : 9, paddingRight: IS_WEB ? 16 : 8, paddingVertical: IS_WEB ? 17 : 8.5, borderRadius: 7.5, backgroundColor: PICK_TINTS[tone ?? 0] || C.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,.05)' }}>
