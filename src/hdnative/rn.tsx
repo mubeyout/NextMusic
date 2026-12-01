@@ -1,0 +1,234 @@
+// @ts-nocheck
+// [KAI 1201] HD 原生对齐 docker web —— hdnext 的 RN 原语垫片。
+// 作用:在原生端把 hdnext 组件上的 data-nm2 属性解释成样式;样式源 = hdnext/style.ts 的 NM2_CSS(与桌面/网页同一份)。
+// 生效范围:仅 Metro 打原生包时(metro.config.js resolver 只重定向 src/hdnext/ 下对 react-native 的引用);桌面 vite 构建不经过这里。
+// 支持:flex/gap/padding/字号/圆角/边框/绝对定位/线性渐变/文字属性继承/主题变量/媒体查询;
+//       CSS grid 按模板列折成 flex 行;:hover -> 遥控器焦点态;:before -> 指示条伪元素。
+import React, { createContext, useContext } from 'react';
+import * as RN from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import { NM2_CSS } from '../hdnext/style';
+import * as NMC from './nmcss';
+
+export * from 'react-native';
+
+const K = 1 / (RN.PixelRatio.get() || 1);
+const W = RN.Dimensions.get('window').width / K;
+const E = NMC.build(NM2_CSS);
+const ABS = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 };
+const Ctx = createContext({ theme: 'dark', layout: null, anc: [], inh: { fontSize: 16, fontWeight: '400', color: '#ffffff' } });
+const base = c => ({ theme: c.theme, layout: c.layout, anc: c.anc, K, w: W });
+const kid = (c, name, ds, res) => ({ theme: c.theme, layout: c.layout, anc: [{ n: name, v: ds.variant, a: ds.active }].concat(c.anc).slice(0, 8), inh: Object.assign({}, c.inh, res.tx) });
+const without = (props, keys) => { const o = Object.assign({}, props); keys.forEach(k => { delete o[k]; }); return o; };
+// 原生净化 1:图片 source —— 字符串 URL -> {uri};数字 uri -> 本地资源号;空 -> 不渲染(hdnext 按 web 习惯写,桌面不崩原生崩)
+function cleanSource(src) {
+  const one = s => {
+    if (s == null || typeof s === 'number') return s;
+    if (typeof s === 'string') return { uri: s };
+    if (typeof s === 'object' && !Array.isArray(s)) {
+      const u = s.uri;
+      if (typeof u === 'number') return u;
+      if (u == null || u === '') return undefined;
+      return s;
+    }
+    return undefined;
+  };
+  return Array.isArray(src) ? src.map(one) : one(src);
+}
+// 原生净化 2:内联 style —— '12px' 字符串 -> 数值(×K);web 专属值/属性转成原生合法值
+const RNW_ONLY = { cursor: 1, transition: 1, userSelect: 1, outline: 1, boxSizing: 1, WebkitLineClamp: 1, WebkitBoxOrient: 1, scrollbarWidth: 1, animation: 1, willChange: 1 };
+const PXR = /^(-?[\d.]+)px$/;
+function fixStyle(st) {
+  if (st == null || typeof st !== 'object') return st;
+  if (Array.isArray(st)) return st.map(fixStyle);
+  let o = null;
+  const get = () => o || (o = Object.assign({}, st));
+  Object.keys(st).forEach(k => {
+    const v = st[k];
+    if (typeof v === 'string') {
+      const m = PXR.exec(v);
+      if (m) get()[k] = Math.round(parseFloat(m[1]) * K * 100) / 100;
+      else if (k === 'position' && (v === 'fixed' || v === 'sticky')) get()[k] = 'absolute';
+      else if ((k === 'alignItems' || k === 'alignSelf' || k === 'justifyContent') && v === 'start') get()[k] = 'flex-start';
+      else if ((k === 'alignItems' || k === 'alignSelf' || k === 'justifyContent') && v === 'end') get()[k] = 'flex-end';
+      else if (k === 'overflow' && v === 'auto') get()[k] = 'scroll';
+    }
+    if (RNW_ONLY[k]) delete get()[k];
+  });
+  return o || st;
+}
+
+function deco(res, pre) {
+  const out = [];
+  if (pre && Object.keys(pre.s).length) out.push(<RN.View key="pre" pointerEvents="none" style={[{ position: 'absolute' }, pre.s]} />);
+  if (res.ex.grad) {
+    out.push(
+      <RN.View key="grad" pointerEvents="none" style={ABS}>
+        <LinearGradient colors={res.ex.grad.colors} locations={res.ex.grad.loc} start={res.ex.grad.start} end={res.ex.grad.end} style={ABS} />
+      </RN.View>
+    );
+  }
+  return out;
+}
+function cell(t, row) {
+  if (!t) return null;
+  if (t.w != null) return row ? { height: t.w, flexShrink: 0 } : { width: t.w, flexShrink: 0 };
+  if (t.f != null) return row ? { flex: t.f, minHeight: t.min || 0 } : { flex: t.f, minWidth: t.min || 0 };
+  return null;
+}
+// 单层网格:按模板列把子元素包进 flex 行;子元素多于列数则自动折行
+function gridCells(res, children) {
+  const list = res.ex.cols.list; const n = list.length; const kids = React.Children.toArray(children);
+  const gap = res.s.gap != null ? res.s.gap : (res.s.columnGap != null ? res.s.columnGap : 0);
+  const rowGap = res.s.rowGap != null ? res.s.rowGap : gap;
+  const one = (k, i, key) => <RN.View key={key} style={cell(list[i]) || { flex: 1 }}>{k}</RN.View>;
+  if (!n || list[0].auto) {
+    return { multi: false, node: kids.map((k, i) => <RN.View key={i} style={{ flexGrow: 1, flexBasis: list[0] ? list[0].min : undefined, minWidth: list[0] ? list[0].min : undefined }}>{k}</RN.View>) };
+  }
+  if (kids.length > n) {
+    const rowsOut = [];
+    for (let i = 0, r = 0; i < kids.length; i += n, r++) {
+      rowsOut.push(
+        <RN.View key={'g' + r} style={{ flexDirection: 'row', gap, marginTop: r ? rowGap : 0, alignItems: res.s.alignItems }}>
+          {kids.slice(i, i + n).map((k, ci) => one(k, ci, ci))}
+        </RN.View>
+      );
+    }
+    return { multi: true, node: rowsOut };
+  }
+  return { multi: false, node: kids.map((k, i) => one(k, Math.min(i, n - 1), i)) };
+}
+// 外壳网格(侧栏 | 顶栏/内容 + 跨全宽栏带如播放条 + 覆盖层)
+function shellGrid(res, children, c) {
+  const cols = res.ex.cols.list; const rows = (res.ex.rows && res.ex.rows.list) || [{ f: 1 }];
+  const C = cols.length; const R = rows.length;
+  const left = []; const flow = []; const top = []; const bottom = []; const over = [];
+  React.Children.toArray(children).forEach(k => {
+    const kd = k && k.props && k.props.dataSet; const kn = kd && kd.nm2;
+    const pl = kn ? E.placement(kn, { variant: kd.variant, active: kd.active }, base(c)) : null;
+    const it = { k, pl, row: pl && pl.row ? pl.row : flow.length + 1 };
+    if (!pl) { over.push(it); return; }
+    if (pl.cs >= C) { if (pl.rs < R) (pl.row <= 1 ? top : bottom).push(it); else over.push(it); return; }
+    if (pl.col + pl.cs - 1 < C) left.push(it); else flow.push(it);
+  });
+  flow.sort((a, b) => a.row - b.row);
+  const band = (it, i) => <RN.View key={'b' + i} style={cell(rows[(it.pl.row || R) - 1], true) || { flexShrink: 0 }}>{it.k}</RN.View>;
+  const mid = (
+    <RN.View key="mid" style={{ flexDirection: 'row', flex: 1, minHeight: 0, minWidth: 0 }}>
+      {left.map((it, i) => <RN.View key={'l' + i} style={cell(cols[it.pl.col - 1]) || { flexShrink: 0 }}>{it.k}</RN.View>)}
+      <RN.View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+        {flow.map((it, i) => <RN.View key={'r' + i} style={cell(rows[(it.pl.row || i + 1) - 1], true) || { flex: 1 }}>{it.k}</RN.View>)}
+      </RN.View>
+    </RN.View>
+  );
+  return [
+    <RN.View key="col" style={{ flex: 1, flexDirection: 'column', minWidth: 0, minHeight: 0 }}>{top.map(band)}{mid}{bottom.map(band)}</RN.View>,
+    over.map((it, i) => (
+      <RN.View key={'o' + i} style={Object.assign({}, ABS, { zIndex: 60 })}>
+        {React.cloneElement(it.k, { style: [{ flex: 1 }, it.k.fixStyle(props.style)] })}
+      </RN.View>
+    )),
+  ];
+}
+function body(name, ds, me, ctx, res, children) {
+  const s = res.v; const isGrid = !!res.ex.grid && !!res.ex.cols;
+  let st = s; let inner = children; let calc = null;
+  if (name === 'shell' && me.layout !== 'plain' && isGrid && !res.ex.cols.auto) {
+    st = Object.assign({}, s, { flexDirection: 'row' }); inner = shellGrid(res, children, me);
+  } else if (isGrid && !res.ex.cols.auto) {
+    const g = gridCells(res, children); st = Object.assign({}, s, { flexDirection: 'row' }); if (g.multi) delete st.gap; inner = g.node;
+  } else if (isGrid) {
+    st = Object.assign({}, s, { flexDirection: 'row', flexWrap: 'wrap' }); inner = gridCells(res, children).node;
+  }
+  if (res.ex.calcB) { calc = Object.assign({}, st); delete calc.height; calc.flex = 1; st = Object.assign({}, st, { height: '100%', overflow: 'hidden', paddingBottom: res.ex.calcB * K }); }
+  return { st, inner, calc, next: kid(me, name, ds, res) };
+}
+
+export const View = React.forwardRef(function NmView(props, ref) {
+  const ctx = useContext(Ctx);
+  const ds = props.dataSet; const name = ds && ds.nm2;
+  const rest = without(props, ['dataSet', 'style', 'children']);
+  if (!name) return <RN.View ref={ref} {...rest} style={fixStyle(props.style)}>{props.children}</RN.View>;
+  const me = name === 'shell' ? Object.assign({}, ctx, { theme: ds.theme || 'dark', layout: ds.layout || null }) : ctx;
+  const el = { variant: ds.variant, active: ds.active };
+  const res = E.style(name, el, base(me)); const pre = E.style(name, el, base(me), 'before');
+  const b = body(name, ds, me, ctx, res, props.children);
+  const s = res.ex.ctr ? res.s2 : res.v;
+  let node = (
+    <RN.View ref={ref} {...rest} style={[b.st, fixStyle(props.style)]}>
+      {deco(res, pre)}
+      <Ctx.Provider value={b.next}>{b.inner}</Ctx.Provider>
+    </RN.View>
+  );
+  if (b.calc) {
+    node = (
+      <RN.View ref={ref} {...rest} style={[b.st, fixStyle(props.style)]}>
+        {deco(res, pre)}
+        <Ctx.Provider value={b.next}><RN.View style={b.calc}>{b.inner}</RN.View></Ctx.Provider>
+      </RN.View>
+    );
+  }
+  if (res.ex.ctr) {
+    const o = { position: 'absolute', left: 0, right: 0, flexDirection: 'column', alignItems: 'center' };
+    if (s.top != null) o.top = s.top; if (s.bottom != null) o.bottom = s.bottom;
+    node = <RN.View pointerEvents="box-none" style={o}>{node}</RN.View>;
+  }
+  return node;
+});
+
+export const Text = React.forwardRef(function NmText(props, ref) {
+  const ctx = useContext(Ctx);
+  const ds = props.dataSet; const name = ds && ds.nm2;
+  const rest = without(props, ['dataSet', 'style', 'numberOfLines', 'children']);
+  const res = name ? E.style(name, { variant: ds.variant, active: ds.active }, base(ctx)) : null;
+  const t = E.textStyle(ctx.inh, res, K);
+  const nol = props.numberOfLines != null ? props.numberOfLines : (res && res.ex.nowrap ? 1 : undefined);
+  return (
+    <RN.Text ref={ref} {...rest} numberOfLines={nol} style={[res ? res.s : null, t.st, fixStyle(props.style)]}>
+      <Ctx.Provider value={{ theme: ctx.theme, layout: ctx.layout, anc: ctx.anc, inh: t.m }}>{props.children}</Ctx.Provider>
+    </RN.Text>
+  );
+});
+
+export const Pressable = React.forwardRef(function NmPress(props, ref) {
+  const ctx = useContext(Ctx);
+  const ds = props.dataSet; const name = ds && ds.nm2;
+  const rest = without(props, ['dataSet', 'style', 'children']);
+  if (!name || typeof props.children === 'function') {
+    return <RN.Pressable ref={ref} {...rest} style={fixStyle(props.style)}>{props.children}</RN.Pressable>;
+  }
+  const el = { variant: ds.variant, active: ds.active };
+  const res = E.style(name, el, base(ctx)); const pre = E.style(name, el, base(ctx), 'before');
+  const hov = E.style(name, el, base(ctx), 'hover'); const act = E.style(name, el, base(ctx), 'active');
+  const foc = E.style(name, el, base(ctx), 'focus'); const fvis = E.style(name, el, base(ctx), 'focus-visible');
+  const b = body(name, ds, ctx, ctx, res, props.children);
+  const st = res.ex.ctr ? Object.assign({}, res.s2, { flexDirection: 'row' }) : b.st;
+  const inner = res.ex.ctr ? props.children : b.inner;
+  return (
+    <RN.Pressable ref={ref} {...rest}
+      style={state => [st, (state.hovered || state.focused) && hov.v, state.pressed && act.v, state.focused && foc.v, state.focused && fvis.v, typeof props.style === 'function' ? props.style(state) : fixStyle(props.style)]}>
+      {deco(res, pre)}
+      <Ctx.Provider value={b.next}>{inner}</Ctx.Provider>
+    </RN.Pressable>
+  );
+});
+
+export const Image = React.forwardRef(function NmImage(props, ref) {
+  const ctx = useContext(Ctx);
+  const ds = props.dataSet; const name = ds && ds.nm2;
+  const rest = without(props, ['dataSet', 'style', 'resizeMode', 'source']);
+  const own = name ? E.style(name, { variant: ds.variant, active: ds.active }, base(ctx)) : null;
+  const anc = E.style('@img', {}, base(ctx));
+  const fit = (own && own.ex.fit) || (anc && anc.ex.fit) || props.resizeMode || 'cover';
+  return <RN.Image ref={ref} {...rest} source={cleanSource(props.source)} resizeMode={fit} style={[anc.s, own ? own.v : null, fixStyle(props.style)]} />;
+});
+
+export const TextInput = React.forwardRef(function NmInput(props, ref) {
+  const ctx = useContext(Ctx);
+  const ds = props.dataSet; const name = ds && ds.nm2;
+  const rest = without(props, ['dataSet', 'style']);
+  const own = name ? E.style(name, { variant: ds.variant, active: ds.active }, base(ctx)) : null;
+  const anc = E.style('@input', {}, base(ctx));
+  const t = E.textStyle(ctx.inh, own || anc, K);
+  return <RN.TextInput ref={ref} {...rest} style={[anc.s, own ? own.s : null, t.st, fixStyle(props.style)]} />;
+});

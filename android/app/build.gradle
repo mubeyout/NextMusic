@@ -100,8 +100,8 @@ android {
         applicationId "com.mubeyworks.nextmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 224
-        versionName "1.7.0" // v1.7.0-vc224(1129#9: 回滚vc223错结构;highlights真值css/2——banner216/r17/h2 36/pill绿34r20/pick b15封面58)
+        versionCode 226
+        versionName "1.7.0" // v1.7.0-vc226(1201: HD 原生对齐 docker web——hdnative 垫片把 NM2_CSS 在原生端解释成 RN 样式,hdnext 文件零改动)
     }
     // 多架构分发：GitHub Release 只放编译产物（armeabi-v7a/arm64-v8a/x86/x86_64 + universal 兑底）
     splits {
