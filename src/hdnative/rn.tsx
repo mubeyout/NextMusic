@@ -103,21 +103,31 @@ function shellGrid(res, children, c) {
   const cols = res.ex.cols.list; const rows = (res.ex.rows && res.ex.rows.list) || [{ f: 1 }];
   const C = cols.length; const R = rows.length;
   const left = []; const flow = []; const top = []; const bottom = []; const over = [];
+  let sawUnnamed = false;
   React.Children.toArray(children).forEach(k => {
     const kd = k && k.props && k.props.dataSet; const kn = kd && kd.nm2;
     const pl = kn ? E.placement(kn, { variant: kd.variant, active: kd.active }, base(c)) : null;
     const it = { k, pl, row: pl && pl.row ? pl.row : flow.length + 1 };
+    if (!kn) {
+      // 组件型子元素(如 <Playbar/>)没有 dataSet,查不到自身 grid 放置:
+      // 首个无名子元素按底部栏带(外壳 JSX 恒为 sidebar/topbar/content/Playbar 次序),其余(PlayerView/ModalHost)按覆盖层
+      if (!sawUnnamed) { sawUnnamed = true; it.pl = { col: 1, cs: C, row: R, rs: 1 }; it.row = R; bottom.push(it); }
+      else over.push(it);
+      return;
+    }
     if (!pl) { over.push(it); return; }
     if (pl.cs >= C) { if (pl.rs < R) (pl.row <= 1 ? top : bottom).push(it); else over.push(it); return; }
     if (pl.col + pl.cs - 1 < C) left.push(it); else flow.push(it);
   });
   flow.sort((a, b) => a.row - b.row);
-  const band = (it, i) => <RN.View key={'b' + i} style={cell(rows[(it.pl.row || R) - 1], true) || { flexShrink: 0 }}>{it.k}</RN.View>;
+  // 格内子元素克隆加 flex:1 —— 让侧栏/顶栏/内容/播放条撑满各自格子(与 web 的 grid 轨道拉伸一致)
+  const fill = k => React.cloneElement(k, { style: [{ flex: 1, minHeight: 0 }, (k && k.props && k.props.style) || null] });
+  const band = (it, i) => <RN.View key={'b' + i} style={cell(rows[(it.pl.row || R) - 1], true) || { flexShrink: 0 }}>{fill(it.k)}</RN.View>;
   const mid = (
     <RN.View key="mid" style={{ flexDirection: 'row', flex: 1, minHeight: 0, minWidth: 0 }}>
-      {left.map((it, i) => <RN.View key={'l' + i} style={cell(cols[it.pl.col - 1]) || { flexShrink: 0 }}>{it.k}</RN.View>)}
+      {left.map((it, i) => <RN.View key={'l' + i} style={cell(cols[it.pl.col - 1]) || { flexShrink: 0 }}>{fill(it.k)}</RN.View>)}
       <RN.View style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-        {flow.map((it, i) => <RN.View key={'r' + i} style={cell(rows[(it.pl.row || i + 1) - 1], true) || { flex: 1 }}>{it.k}</RN.View>)}
+        {flow.map((it, i) => <RN.View key={'r' + i} style={cell(rows[(it.pl.row || i + 1) - 1], true) || { flex: 1 }}>{fill(it.k)}</RN.View>)}
       </RN.View>
     </RN.View>
   );
