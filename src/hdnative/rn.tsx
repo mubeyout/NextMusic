@@ -125,7 +125,7 @@ function shellGrid(res, children, c) {
     <RN.View key="col" style={{ flex: 1, flexDirection: 'column', minWidth: 0, minHeight: 0 }}>{top.map(band)}{mid}{bottom.map(band)}</RN.View>,
     over.map((it, i) => (
       <RN.View key={'o' + i} style={Object.assign({}, ABS, { zIndex: 60 })}>
-        {React.cloneElement(it.k, { style: [{ flex: 1 }, it.k.fixStyle(props.style)] })}
+        {React.cloneElement(it.k, { style: [{ flex: 1 }, it.k.props && it.k.props.style] })}
       </RN.View>
     )),
   ];
