@@ -41,4 +41,10 @@ docker build -t ghcr.io/mubeyout/nextmusic:latest .
 ```
 
 源码目录即 `nextmusic-release` 主干的快照（`public/` 构建产物不入仓，镜像内自带）。
-镜像同时发布在 `ghcr.io/mubeyout/nextmusic`（`latest` 与日期 tag）。
+镜像同时发布在 GHCR：`ghcr.io/mubeyout/nextmusic:latest`（另有日期 tag，如 `2026.12.02`）。
+用 GHCR 镜像部署时：
+
+```bash
+NEXTMUSIC_IMAGE=ghcr.io/mubeyout/nextmusic:latest docker compose up -d
+```
+
