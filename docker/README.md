@@ -32,3 +32,13 @@ docker compose pull && docker compose up -d   # 数据在 ./data 不受影响
 
 - `latest`：稳定发布
 - 镜像内含构建说明与分层改动清单（`/server/NOTICE.md`，Apache-2.0 合规致谢）
+
+## 从源码构建镜像
+
+```bash
+git clone https://github.com/mubeyout/NextMusic.git && cd NextMusic/docker/src
+docker build -t ghcr.io/mubeyout/nextmusic:latest .
+```
+
+源码目录即 `nextmusic-release` 主干的快照（`public/` 构建产物不入仓，镜像内自带）。
+镜像同时发布在 `ghcr.io/mubeyout/nextmusic`（`latest` 与日期 tag）。
