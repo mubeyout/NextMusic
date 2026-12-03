@@ -36,7 +36,7 @@ export function Playbar() {
     <View dataSet={nm('now')}>
       <Press name="now-cover" onPress={nav.openPlayer} label="打开专注播放"><Art uri={song?.img} /></Press>
       <View dataSet={nm('now-copy')}><Text dataSet={nm('now-state')}>{song ? (p.playing ? '正在播放' : '已暂停') : '等待播放'}</Text><Press onPress={nav.openPlayer}><Text dataSet={nm('now-title')} numberOfLines={1}>{song?.name || '未在播放'}</Text></Press><Text dataSet={nm('now-artist')} numberOfLines={1}>{song ? `${song.singer}${song.albumName ? ` · ${song.albumName}` : ''}` : 'NextMusic · 好音乐一直在'}</Text></View>
-      {song ? <IconButton icon="heart" label={fav.faved ? '取消收藏' : '收藏'} active={fav.faved} onPress={fav.toggle} /> : null}
+      {song ? <IconButton icon="heart" label="收藏到歌单" active={fav.faved} onPress={() => nav.openModal({ type: 'playlists', song, title: '收藏到歌单' })} /> : null}
     </View>
     <View dataSet={nm('playback')}>
       <View dataSet={nm('transport')}>
@@ -108,7 +108,7 @@ export function PlayerView({ onClose }: { onClose?: () => void }) {
           <IconButton icon="next" label="下一首" onPress={p.skipNext} size={25} />
         </View>
         <View dataSet={nm('focus-tools')}>
-          <Button icon="heart" title={fav.faved ? '已收藏' : '收藏'} onPress={fav.toggle} />
+          <Button icon="heart" title={fav.faved ? '已收藏' : '收藏'} onPress={() => nav.openModal({ type: 'playlists', song, title: '收藏到歌单' })} />
           <Button icon="queue" title="队列" onPress={() => { close(); nav.go('queue'); }} />
           <Button icon="more" title="更多" onPress={() => nav.openModal({ type: 'options' })} />
         </View>

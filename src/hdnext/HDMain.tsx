@@ -6,6 +6,8 @@ import { useApp, resolveAvatar } from '../state/AppState';
 import { usePlayer } from '../state/PlayerProvider';
 import { useFav } from '../state/useFav';
 import { library } from '../state/library';
+import { playlistSync } from '../state/playlistSync';
+import { sync } from '../services/sync';
 import { settings, useSettings, QUALITY_LABEL, type Quality } from '../services/settings';
 import { isWebServerMode, webDownloadLocal, webDownloadToServer } from '../services/downloads';
 import type { SongItem } from '../services/server';
@@ -159,17 +161,44 @@ function Screen({ route }: { route: NM2Route }) {
 function ModalHost() {
   const nav = useNM2Nav(); const p = usePlayer(); const song = nav.modal?.song || null; const fav = useFav(song);
   const type = nav.modal?.type; const close = nav.closeModal;
+  const [pls, setPls] = useState<{ key: string; name: string; total: number; localId?: string }[]>([]);
+  const songKey = `${song?.source || ''}:${song?.songmid || ''}`;
+  useEffect(() => {
+    if (type !== 'playlists') return;
+    let dead = false;
+    const build = () => {
+      const local = library.all().filter(x => x.name !== '我喜欢的');
+      const localNames = new Set(local.map(x => x.name));
+      const snap = sync.cachedLists();
+      const remote = ((snap?.userList || []) as { id?: string; name?: string; list?: unknown[] }[])
+        .filter(u => u.name && !localNames.has(u.name));
+      if (dead) return;
+      setPls([
+        ...local.map(x => ({ key: x.id, name: x.name, total: x.songs.length, localId: x.id })),
+        ...remote.map(u => ({ key: `r-${u.name}`, name: u.name!, total: (u.list || []).length })),
+      ]);
+    };
+    build();
+    if (song && songKey) sync.fetchLists().then(() => build()).catch(() => {});
+    return () => { dead = true; };
+  }, [type, songKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const download = async (s: SongItem) => { try { const r = await (isWebServerMode() ? webDownloadToServer([s]) : webDownloadLocal([s])); nav.notify(r.ok ? '已加入下载' : '下载失败'); } catch (e) { nav.notify((e as Error)?.message || '下载失败'); } close(); };
-  const add = (playlistId: string, title: string) => { if (!song) return; library.addSongs(playlistId, [song]); nav.notify(`已加入「${title}」`); close(); };
+  const add = async (pl: { name: string; localId?: string }) => {
+    if (!song) return;
+    if (pl.localId) await playlistSync.addSongs(pl.localId, [song]);
+    else await playlistSync.addToRemote(pl.name, [song]);
+    nav.notify(`已加入「${pl.name}」`); close();
+  };
   return <View dataSet={nm('modal-backdrop')}><View dataSet={nm('modal')}>
     <View dataSet={nm('modal-head')}><Text dataSet={nm('page-title')} style={{ fontSize: 20 }}>{nav.modal?.title || (type === 'song' ? '歌曲操作' : type === 'quality' ? '播放音质' : type === 'speed' ? '播放设置' : type === 'sleep' ? '定时停止' : type === 'options' ? '播放设置' : type === 'playlists' ? '歌单操作' : '设置')}</Text><IconButton icon="close" label="关闭" onPress={close} /></View>
     {type === 'song' && song ? <><View dataSet={nm('setting-row')}><View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden' }}><Artwork song={song} /></View><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{song.name}</Text><Text dataSet={nm('setting-help')}>{song.singer}</Text></View></View>
       <ModalRow icon="play" title="立即播放" onPress={() => { p.playSong(song, p.queue.length ? p.queue : [song]); close(); }} /><ModalRow icon="next" title="下一首播放" onPress={() => { p.playNextUp(song); close(); nav.notify('已设为下一首'); }} />
-      <ModalRow icon="add" title="添加到队列" onPress={() => { p.appendQueue(song); close(); nav.notify('已加入队列'); }} /><ModalRow icon="heart" title={fav.faved ? '取消收藏' : '收藏歌曲'} onPress={() => { fav.toggle(); close(); }} />
-      <ModalRow icon="library" title="添加到歌单" onPress={() => nav.openModal({ type: 'playlists', song, title: '选择歌单' })} /><ModalRow icon="download" title="下载歌曲" onPress={() => download(song)} />
+      <ModalRow icon="add" title="添加到队列" onPress={() => { p.appendQueue(song); close(); nav.notify('已加入队列'); }} /><ModalRow icon="heart" title={fav.faved ? '已收藏 · 管理歌单' : '收藏到歌单'} onPress={() => nav.openModal({ type: 'playlists', song, title: '收藏到歌单' })} />
+      <ModalRow icon="download" title="下载歌曲" onPress={() => download(song)} />
       <ModalRow icon="comments" title="查看评论" onPress={() => { close(); nav.go('comments', { song }); }} /><ModalRow icon="artist" title="搜索歌手" onPress={() => { close(); nav.go('search', { q: song.singer }); }} /></>
-      : type === 'playlists' ? <>{song ? library.all().map(pl => <ModalRow key={pl.id} icon="music" title={pl.name} sub={`${pl.songs.length} 首`} onPress={() => add(pl.id, pl.name)} />) : null}
-        {song ? <ModalRow icon="add" title="创建新歌单并添加" onPress={() => { const title = `新歌单 ${library.all().length + 1}`; library.create(title, [song]); nav.notify('已创建歌单'); close(); }} /> : <Empty title="歌单已就绪" sub="可使用播放全部、随机播放或下载" />}</>
+      : type === 'playlists' ? <>{song ? <ModalRow icon="heart" title="我喜欢的" sub={fav.faved ? '已收藏 · 点击取消' : '收藏到这里'} onPress={() => { fav.toggle(); close(); }} /> : null}
+        {song ? pls.map(pl => <ModalRow key={pl.key} icon="music" title={pl.name} sub={`${pl.total} 首`} onPress={() => { void add(pl); }} />) : null}
+        {song ? <ModalRow icon="add" title="创建新歌单并添加" onPress={() => { const title = `新歌单 ${library.all().length + 1}`; void playlistSync.create(title, [song]); nav.notify('已创建歌单'); close(); }} /> : <Empty title="歌单已就绪" sub="可使用播放全部、随机播放或下载" />}</>
       : type === 'quality' ? (['128k', '320k', 'flac'] as Quality[]).map(q => <ModalRow key={q} icon="wave" title={QUALITY_LABEL[q]} sub={settings.get().playQuality === q ? '当前音质' : ''} onPress={() => { settings.set('playQuality', q); nav.notify(`默认音质已设为 ${QUALITY_LABEL[q]}`); close(); }} />)
         : type === 'speed' ? <>{[0.75, 1, 1.25, 1.5, 2].map(v => <ModalRow key={v} icon="sliders" title={`${v}× 速度`} sub={p.speed === v ? '当前速度' : ''} onPress={() => { p.setSpeed(v); close(); }} />)}<ModalRow icon="settings" title="均衡器与音效" onPress={() => { close(); nav.go('fx'); }} /></>
           : type === 'sleep' ? <>{[15, 30, 45, 60].map(v => <ModalRow key={v} icon="moon" title={`${v} 分钟后停止`} onPress={() => { p.enableSleep(v); close(); nav.notify(`将在 ${v} 分钟后停止播放`); }} />)}<ModalRow icon="close" title="取消定时" onPress={() => { p.disableSleep(); close(); }} /></>

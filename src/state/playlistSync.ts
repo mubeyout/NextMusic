@@ -89,6 +89,22 @@ export const playlistSync = {
     }, { k: 'plAdd', name: pl.name, songs });
   },
 
+  /** 仅存在于服务器的歌单加歌(本地无同名列表):直接改 userList 并推送 */
+  async addToRemote(name: string, songs: SongItem[]): Promise<void> {
+    if (!name || !songs.length) return;
+    await withServerSnap(snap => {
+      const u = userListByName(snap, name);
+      const keys = new Set(songs.map(s => `${s.source}_${s.songmid}`));
+      if (!u) {
+        snap.userList = [{ id: `ul-${Date.now()}`, name, source: 'kw', list: songs.map(appToLx) }, ...(snap.userList || [])];
+        return true;
+      }
+      const before = (u.list || []).length;
+      u.list = [...songs.map(appToLx), ...(u.list || []).filter((x: { id?: string }) => !keys.has(x.id || ''))];
+      return (u.list || []).length !== before;
+    }, { k: 'plAdd', name, songs });
+  },
+
   /** 本地歌单移除单曲:镜像 */
   async removeSong(localId: string, song: SongItem): Promise<void> {
     library.removeSong(localId, song);
