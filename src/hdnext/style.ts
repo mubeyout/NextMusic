@@ -9,6 +9,10 @@ export const NM2_CSS = String.raw`
   --nm2-brand:#1ed760;--nm2-onbrand:#06130b;--nm2-border:rgba(255,255,255,.055);
   --nm2-pill-on:#fff;--nm2-pill-on-text:#121212;
   --nm2-shadow:0 18px 45px rgba(0,0,0,.22);
+  /* 1203 全局固定样式：页面节奏、圆角与卡片尺寸统一从这里取，不要在单页里另写一套 */
+  --nm2-page-gap:22px;--nm2-section-gap:14px;--nm2-card-gap:18px;
+  --nm2-radius-sm:8px;--nm2-radius-md:12px;--nm2-radius-lg:16px;--nm2-radius-xl:22px;
+  --nm2-card-pad:20px;--nm2-card-min:100px;--nm2-motion:180ms;
   display:grid!important;grid-template-columns:216px minmax(0,1fr);grid-template-rows:74px minmax(0,1fr) 100px;
   width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:var(--nm2-bg);color:var(--nm2-text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,"PingFang SC",sans-serif;
@@ -47,14 +51,14 @@ export const NM2_CSS = String.raw`
 [data-theme="light"] [data-nm2="avatar"]{background:#dbe3e9;color:#4b5864}
 [data-nm2="content"]{grid-column:2;grid-row:2;min-width:0;min-height:0;overflow:hidden;background:var(--nm2-bg);position:relative}
 [data-nm2="route"]{height:100%;min-height:0}
-[data-nm2="page"]{padding:14px 30px 35px;min-width:0;gap:22px}
+[data-nm2="page"]{padding:20px 30px 40px;min-width:0;gap:var(--nm2-page-gap)}
 [data-nm2="page-head"]{min-height:58px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:20px}
 [data-nm2="page-title"]{color:var(--nm2-text);font-size:29px;line-height:37px;font-weight:750;letter-spacing:-.8px}
 [data-nm2="page-sub"]{margin-top:4px;color:var(--nm2-text2);font-size:12px;line-height:18px}
-[data-nm2="section"]{min-width:0;gap:16px;margin:0 0 24px}
+[data-nm2="section"]{min-width:0;display:flex;flex-direction:column;gap:var(--nm2-section-gap);margin:0}
 [data-nm2="section-head"]{display:flex;flex-direction:column;gap:6px;min-height:0}
-[data-nm2="section-title"]{color:var(--nm2-text);font-size:18px;font-weight:550;letter-spacing:-.25px;margin:0 0 6px}
-[data-nm2="section-note"]{color:var(--nm2-text2);font-size:13px;line-height:1.7;margin:0 0 16px}
+[data-nm2="section-title"]{color:var(--nm2-text);font-size:18px;font-weight:550;letter-spacing:-.25px;margin:0}
+[data-nm2="section-note"]{color:var(--nm2-text2);font-size:13px;line-height:1.7;margin:0}
 [data-nm2="section-more"]{align-self:flex-end;color:var(--nm2-text3);font-size:12px;cursor:pointer}
 [data-nm2="section-more"]:hover{color:var(--nm2-brand)}
 [data-nm2="pills"]{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;min-width:0}
@@ -183,31 +187,24 @@ export const NM2_CSS = String.raw`
 [data-nm2="artist-card"]{align-items:center;text-align:center;cursor:pointer;min-width:0}
 [data-nm2="artist-art"]{width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--nm2-elev)}
 [data-nm2="library-sub"]{margin:6px 0 0;color:var(--nm2-text2);font-size:15px;line-height:21px}
-[data-nm2="media-entry"]{position:relative;width:100%;height:150px;min-height:150px;padding:22px;border-radius:16px;border:1px solid var(--nm2-border);background:var(--nm2-surface);display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;overflow:hidden;isolation:isolate}
-[data-nm2="media-entry"]:hover{background:var(--nm2-elev);border-color:rgba(255,255,255,.16)}
-[data-nm2="media-entry"] [data-nm2="quick-top"]{display:none}
-[data-nm2="media-entry"] [data-nm2="eyebrow"]{display:none}
-[data-nm2="media-entry-copy"]{display:flex;flex-direction:column;justify-content:center;min-width:0;max-width:64%;position:relative;z-index:2;gap:10px}
-[data-nm2="media-entry-kicker"]{margin:0;color:var(--nm2-text3);font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-nm2="media-entry-title"]{margin:0;color:var(--nm2-text);font-size:30px;font-weight:700;line-height:1.1;letter-spacing:-.8px}
-[data-nm2="media-entry-sub"]{margin:0;color:var(--nm2-text2);font-size:14px;line-height:1.5}
-[data-nm2="media-entry-icon"]{position:absolute;right:26px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;z-index:1}
-[data-nm2="lib-art-stack"]{position:absolute;right:18px;top:22px;width:150px;height:112px;z-index:0;pointer-events:none}
-[data-nm2="lib-art"]{position:absolute;right:0;top:0;width:104px;height:104px;border-radius:8px;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.45)}
-[data-nm2="lib-art"][data-variant="s0"]{transform:rotate(11deg)}
-[data-nm2="lib-art"][data-variant="s1"]{right:26px;top:3px;transform:rotate(-9deg)}
-[data-nm2="lib-art"][data-variant="s2"]{right:48px;top:9px;transform:rotate(-23deg);opacity:.55}
-[data-nm2="section-actions"]{display:flex;flex-direction:row;align-items:center;gap:12px;margin-left:auto}
-[data-nm2="lib-manage"]{display:flex;flex-direction:row;align-items:center;gap:2px;height:34px;padding:0 8px;border-radius:8px;cursor:pointer}
-[data-nm2="lib-manage-text"]{color:var(--nm2-text2);font-size:13px}
-[data-nm2="lib-manage"]:hover [data-nm2="lib-manage-text"]{color:var(--nm2-text)}
-[data-nm2="lib-add"]{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 17px;border-radius:10px;background:var(--nm2-brand);cursor:pointer;transition:filter .16s,transform .16s}
-[data-nm2="lib-add"]:hover{filter:brightness(1.06)}
-[data-nm2="lib-add-text"]{color:var(--nm2-onbrand);font-size:14px;font-weight:600}
+/* 媒体库统一卡：Docker Web .media-card —— 2 列、100 高、48 图标、19/13 文案 */
+[data-nm2="media-card"]{width:100%;min-height:var(--nm2-card-min);padding:var(--nm2-card-pad);border:1px solid var(--nm2-border);border-radius:var(--nm2-radius-md);background:var(--nm2-surface);display:flex;flex-direction:row;align-items:center;gap:16px;cursor:pointer;text-align:left;transition:background var(--nm2-motion),border-color var(--nm2-motion)}
+[data-nm2="media-card"]:hover{background:var(--nm2-elev);border-color:rgba(255,255,255,.16)}
+[data-nm2="media-card-icon"]{width:48px;height:48px;flex:0 0 48px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:#262626;color:#ddd}
+[data-nm2="media-card"][data-variant="public"] [data-nm2="media-card-icon"]{background:rgba(30,215,96,.12);color:var(--nm2-brand)}
+[data-nm2="media-card"][data-variant="cloud"] [data-nm2="media-card-icon"]{background:rgba(96,165,250,.14);color:#8bbcfb}
+[data-nm2="media-card"][data-variant="local"] [data-nm2="media-card-icon"]{background:rgba(255,255,255,.06);color:#c9c9c9}
+[data-nm2="media-card"][data-variant="add"] [data-nm2="media-card-icon"]{background:rgba(30,215,96,.10);color:var(--nm2-brand)}
+[data-nm2="media-card-copy"]{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+[data-nm2="media-card-title"]{color:var(--nm2-text);font-size:19px;line-height:24px;font-weight:600;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-nm2="media-card-sub"]{color:var(--nm2-text3);font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-nm2="media-card"] > [data-nm2="media-card-arrow"]{flex:0 0 auto;color:var(--nm2-text3)}
+[data-theme="light"] [data-nm2="media-card"]{background:#fff;border-color:rgba(20,25,30,.10)}
+[data-theme="light"] [data-nm2="media-card-icon"]{background:#eef1f4;color:#485563}
 [data-nm2="library-empty"]{width:280px;max-width:100%;min-height:252px;padding:35px 25px;border-radius:18px;border:1px solid var(--nm2-border);background:var(--nm2-surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
 [data-nm2="library-empty-title"]{color:var(--nm2-text);font-size:18px;font-weight:600;letter-spacing:-.3px}
 [data-nm2="library-empty-sub"]{color:var(--nm2-text3);font-size:12px;line-height:18px;text-align:center}
-[data-nm2="library-offline"]{width:100%;height:108px;margin-top:22px;padding:22px;border-radius:16px;border:1px solid var(--nm2-border);background:var(--nm2-surface);display:flex;flex-direction:row;align-items:center;gap:16px;cursor:pointer;transition:background .16s,border-color .16s}
+[data-nm2="library-offline"]{width:100%;height:100px;margin-top:0;padding:22px;border-radius:16px;border:1px solid var(--nm2-border);background:var(--nm2-surface);display:flex;flex-direction:row;align-items:center;gap:16px;cursor:pointer;transition:background .16s,border-color .16s}
 [data-nm2="library-offline"]:hover{background:var(--nm2-elev);border-color:rgba(255,255,255,.16)}
 [data-nm2="library-offline-copy"]{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
 [data-nm2="library-offline-title"]{color:var(--nm2-text);font-size:20px;font-weight:600}
@@ -215,28 +212,33 @@ export const NM2_CSS = String.raw`
 [data-theme="light"] [data-nm2="library-offline"]{border-color:rgba(20,25,30,.10)}
 [data-theme="light"] [data-nm2="library-offline"]:hover{background:rgba(20,25,30,.03);border-color:rgba(20,25,30,.18)}
 [data-theme="light"] [data-nm2="library-empty"]{background:#fff;border-color:rgba(20,25,30,.08)}
-[data-nm2="mymusic-quick"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:0}
-[data-nm2="quick-card"]{min-height:128px;padding:20px;border:1px solid var(--nm2-border);border-radius:14px;background:var(--nm2-surface);display:flex;flex-direction:row;align-items:center;gap:16px;cursor:pointer;text-align:left;transition:background .15s}
-[data-nm2="quick-card"]:hover{background:var(--nm2-elev)}
-[data-nm2="quick-top"]{width:48px;height:48px;flex:0 0 48px;border-radius:12px;background:rgba(30,215,96,.10);display:flex;align-items:center;justify-content:center}
-[data-nm2="quick-card"][data-variant="recent"] [data-nm2="quick-top"]{background:rgba(255,90,118,.13)}
-[data-nm2="quick-copy"]{min-width:0;display:flex;flex-direction:column;justify-content:center}
-[data-nm2="quick-card"] [data-nm2="quick-title"]{color:var(--nm2-text);font-size:20px;font-weight:600}
-[data-nm2="quick-card"] [data-nm2="quick-sub"]{margin-top:6px;color:var(--nm2-text3);font-size:13px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-nm2="mymusic-section"]{margin:36px 0 0}
-[data-nm2="mymusic-head"]{display:flex;flex-direction:row;align-items:baseline;gap:10px}
-[data-nm2="mymusic-title"]{color:var(--nm2-text);font-size:30px;line-height:38px;font-weight:700;letter-spacing:-.7px}
-[data-nm2="mymusic-count"]{color:var(--nm2-text3);font-size:16px}
-[data-nm2="mymusic-import"]{margin-left:auto;display:flex;flex-direction:row;align-items:center;gap:5px;cursor:pointer;padding-bottom:4px}
+/* 我的音乐：与 Docker Web #pg-mymusic 同节奏 —— 4 快捷卡(2×2,86 高) + 4 列歌单墙 */
+[data-nm2="mymusic-quick"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+[data-nm2="quick-card"]{min-height:86px;padding:16px 18px;border:1px solid var(--nm2-border);border-radius:var(--nm2-radius-md);background:var(--nm2-surface);display:flex;flex-direction:row;align-items:center;gap:14px;cursor:pointer;text-align:left;transition:background var(--nm2-motion),border-color var(--nm2-motion)}
+[data-nm2="quick-card"]:hover{background:var(--nm2-elev);border-color:rgba(255,255,255,.14)}
+[data-nm2="quick-top"]{width:46px;height:46px;flex:0 0 46px;border-radius:11px;background:rgba(30,215,96,.10);display:flex;align-items:center;justify-content:center}
+[data-nm2="quick-card"][data-variant="recent"] [data-nm2="quick-top"]{background:rgba(184,167,239,.13);color:#ad95eb}
+[data-nm2="quick-card"][data-variant="favorite"] [data-nm2="quick-top"]{background:rgba(238,175,199,.13);color:#ed9cbb}
+[data-nm2="quick-card"][data-variant="local"] [data-nm2="quick-top"]{background:rgba(255,255,255,.06)}
+[data-nm2="quick-copy"]{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
+[data-nm2="quick-card"] [data-nm2="quick-title"]{color:var(--nm2-text);font-size:17px;line-height:22px;font-weight:600;letter-spacing:-.3px}
+[data-nm2="quick-card"] [data-nm2="quick-sub"]{color:var(--nm2-text3);font-size:11px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-nm2="mymusic-section"]{margin:0;display:flex;flex-direction:column;gap:18px}
+[data-nm2="mymusic-head"]{display:flex;flex-direction:row;align-items:center;gap:10px}
+[data-nm2="mymusic-title"]{color:var(--nm2-text);font-size:23px;line-height:30px;font-weight:650;letter-spacing:-.4px}
+[data-nm2="mymusic-count"]{color:var(--nm2-text3);font-size:13px}
+[data-nm2="mymusic-import"]{margin-left:auto;display:flex;flex-direction:row;align-items:center;gap:5px;cursor:pointer;padding:6px 0}
 [data-nm2="mymusic-import-text"]{color:var(--nm2-text2);font-size:14px}
 [data-nm2="mymusic-import"]:hover [data-nm2="mymusic-import-text"]{color:var(--nm2-text)}
-[data-nm2="playlist-grid"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px}
-[data-nm2="playlist-tile"]{display:flex;flex-direction:column;min-width:0;border-radius:12px;overflow:hidden;background:var(--nm2-surface);cursor:pointer}
-[data-nm2="playlist-tile-cover"]{width:100%;aspect-ratio:1/1;background:#202127;display:flex;align-items:center;justify-content:center;overflow:hidden}
-[data-nm2="playlist-tile-heart"]{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#232230,#1b1c23)}
-[data-nm2="playlist-tile-foot"]{min-height:110px;padding:18px 20px;background:linear-gradient(rgba(var(--tint-rgb),.25),rgba(var(--tint-rgb),.25)),#161719;display:flex;flex-direction:column;justify-content:center;gap:6px}
-[data-nm2="playlist-tile-name"]{color:#fff;font-size:22px;line-height:28px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-nm2="playlist-tile-sub"]{color:rgba(255,255,255,.66);font-size:14px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-nm2="playlist-grid"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--nm2-card-gap);margin-top:0}
+[data-nm2="playlist-tile"]{display:flex;flex-direction:column;min-width:0;border-radius:var(--nm2-radius-md);overflow:hidden;background:transparent;cursor:pointer}
+[data-nm2="playlist-tile-cover"]{width:100%;aspect-ratio:1/1;border-radius:var(--nm2-radius-md);background:#202127;display:flex;align-items:center;justify-content:center;overflow:hidden}
+[data-nm2="playlist-tile-cover"] img{transition:transform var(--nm2-motion)}
+[data-nm2="playlist-tile"]:hover [data-nm2="playlist-tile-cover"] img{transform:scale(1.02)}
+[data-nm2="playlist-tile-heart"]{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#2a2532,#1b1c23)}
+[data-nm2="playlist-tile-foot"]{min-height:0;padding:12px 2px 0;background:transparent;display:flex;flex-direction:column;gap:5px}
+[data-nm2="playlist-tile-name"]{color:var(--nm2-text);font-size:17px;line-height:23px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-nm2="playlist-tile-sub"]{color:var(--nm2-text3);font-size:13px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-nm2="settings-card"]{min-height:116px;padding:20px;border:1px solid var(--nm2-border);border-radius:14px;background:var(--nm2-surface);display:flex;flex-direction:row;align-items:flex-start;gap:16px;cursor:pointer;text-align:left;transition:background .15s,transform .15s}
 [data-nm2="settings-card"]:hover{background:var(--nm2-elev);transform:translateY(-2px)}
 [data-nm2="settings-icon"]{width:26px;height:26px;flex:0 0 26px;margin-top:3px;display:flex;align-items:center;justify-content:center;color:var(--nm2-text2)}
@@ -320,12 +322,13 @@ export const NM2_CSS = String.raw`
 [data-nm2="view-tab-text"]{font-size:14px;color:inherit;white-space:nowrap}
 [data-nm2="focus-header-tools"]{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:10px}
 [data-nm2="focus-grid"]{position:relative;z-index:2;flex:1;min-height:0;padding:16px 40px 48px;display:grid!important;grid-template-columns:minmax(0,420px) minmax(0,480px);align-content:center;justify-content:center;gap:7%}
-[data-nm2="product-disc"]{position:relative;aspect-ratio:1;width:min(100%,48vh,420px);align-self:center;justify-self:center}
-[data-nm2="product-disc"][data-playing="1"]{animation:nm2-disc-spin 24s linear infinite}
+[data-nm2="product-disc"]{position:relative;aspect-ratio:1;width:min(100%,48vh,420px);align-self:center;justify-self:center;will-change:transform;border-radius:50%}
+[data-nm2="product-disc"][data-variant="playing"]{animation:nm2-disc-spin 24s linear infinite}
 [data-nm2="disc-face"]{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;box-shadow:0 35px 90px rgba(0,0,0,.45)}
 [data-nm2="disc-cover"]{position:absolute;width:61.04%;height:61.04%;top:19.48%;left:19.48%;border-radius:50%;overflow:hidden;background:var(--nm2-elev)}
+[data-nm2="disc-cover"]>*, [data-nm2="disc-cover"] img{border-radius:50%!important;overflow:hidden}
 [data-nm2="disc-cover"] [data-nm2="cover-fallback"]{border-radius:50%}
-@keyframes nm2-disc-spin{to{transform:rotate(360deg)}}
+@keyframes nm2-disc-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 [data-nm2="focus-info"]{min-width:0;max-width:600px}
 [data-nm2="eyebrow"]{color:var(--nm2-text3);font-size:11px;letter-spacing:.12em}
 [data-nm2="focus-title"]{margin:16px 0 13px;color:var(--nm2-text);font-size:42px;line-height:50px;font-weight:550;letter-spacing:-.045em}
@@ -338,11 +341,31 @@ export const NM2_CSS = String.raw`
 [data-nm2="focus-tools"]{margin-top:26px;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:12px}
 [data-nm2="focus-tools"] [data-nm2="btn"]{border:1px solid #ffffff0d}
 [data-nm2="focus-foot"]{display:none}
-[data-nm2="lyrics"]{height:240px;margin-top:22px;overflow:hidden;color:var(--nm2-text2);font-size:14px;line-height:30px}
-[data-nm2="modal-backdrop"]{position:absolute;inset:0;z-index:80;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:28px;backdrop-filter:blur(8px)}
-[data-nm2="modal"]{width:min(560px,92%);max-height:82%;padding:22px;border:1px solid var(--nm2-border);border-radius:20px;background:var(--nm2-elev);box-shadow:0 30px 100px rgba(0,0,0,.45)}
-[data-nm2="modal-head"]{margin-bottom:16px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:15px}
-[data-nm2="modal-title"]{color:var(--nm2-text);font-size:19px;font-weight:700}
+/* 播放页歌词：独立滚动区 + 当前行高亮/自动居中，布局对齐 Docker Web lyrics-scroll */
+[data-nm2="focus-info"][data-variant="lyrics"]{align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-height:0;max-width:600px}
+[data-nm2="lyrics-head"]{margin:16px 0 2px;display:flex;flex-direction:column;gap:5px}
+[data-nm2="lyrics-head-title"]{color:var(--nm2-text);font-size:27px;line-height:34px;font-weight:600;letter-spacing:-.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-nm2="lyrics-head-artist"]{color:var(--nm2-text2);font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-nm2="lyrics-scroll"]{height:clamp(240px,38vh,420px);margin:8px 0 4px;overflow-y:auto;overflow-x:hidden;mask-image:linear-gradient(transparent,#000 14%,#000 88%,transparent);scrollbar-width:none}
+[data-nm2="lyrics-scroll"]::-webkit-scrollbar{display:none}
+[data-nm2="lyrics-inner"]{padding:24px 4px 28px;display:flex;flex-direction:column;gap:2px}
+[data-nm2="lyric-line"]{padding:11px 0;cursor:pointer}
+[data-nm2="lyric-text"]{color:var(--nm2-text3);font-size:clamp(17px,1.55vw,22px);line-height:1.45;font-weight:550;transition:color var(--nm2-motion),font-size var(--nm2-motion);white-space:pre-wrap}
+[data-nm2="lyric-trans"]{margin-top:4px;color:var(--nm2-text3);font-size:12px;line-height:18px;opacity:.80}
+[data-nm2="lyric-line"][data-variant="active"] [data-nm2="lyric-text"]{color:var(--nm2-brand);font-size:clamp(20px,1.8vw,26px);font-weight:650}
+[data-nm2="lyric-line"][data-variant="active"] [data-nm2="lyric-trans"]{color:var(--nm2-text2);opacity:1}
+[data-nm2="lyrics-empty"]{height:clamp(240px,38vh,420px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;color:var(--nm2-text3)}
+[data-nm2="lyrics-empty-title"]{color:var(--nm2-text2);font-size:18px;font-weight:550}
+[data-nm2="lyrics-empty-sub"]{font-size:12px;color:var(--nm2-text3)}
+/* 全站唯一弹窗规范：Docker Web .dialog 540 / 22 / 28，所有 openModal 都走这里 */
+[data-nm2="modal-backdrop"]{position:absolute;inset:0;z-index:80;background:rgba(0,0,0,.60);display:flex;align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(8px)}
+[data-nm2="modal"]{width:min(540px,100%);max-height:calc(100% - 48px);padding:26px 28px 22px;border:1px solid rgba(255,255,255,.08);border-radius:var(--nm2-radius-xl);background:var(--nm2-elev);box-shadow:0 25px 100px rgba(0,0,0,.40);overflow:auto}
+[data-nm2="modal-head"]{margin:0 0 18px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+[data-nm2="modal-title"]{color:var(--nm2-text);font-size:24px;line-height:30px;font-weight:650;letter-spacing:-.5px}
+[data-nm2="modal"] [data-nm2="setting-row"]{min-height:62px;padding:14px 0;gap:18px;border-bottom:1px solid var(--nm2-border)}
+[data-nm2="modal"] [data-nm2="setting-row"]:last-child{border-bottom:0}
+[data-nm2="modal"] [data-nm2="setting-label"]{font-size:15px;font-weight:550}
+[data-nm2="modal"] [data-nm2="setting-help"]{font-size:12px;line-height:18px;color:var(--nm2-text3)}
 [data-nm2="toast"]{position:absolute;left:50%;bottom:116px;z-index:100;transform:translateX(-50%);max-width:70%;padding:11px 18px;border:1px solid var(--nm2-border);border-radius:999px;background:var(--nm2-elev);color:var(--nm2-text);font-size:12px;box-shadow:var(--nm2-shadow)}
 [data-nm2="focus-ring"]:focus-visible{outline:2px solid var(--nm2-brand);outline-offset:2px}
 @media(max-width:1180px){[data-nm2="grid"][data-variant="six"]{grid-template-columns:repeat(3,minmax(0,1fr))}[data-nm2="highlights"]{grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr)}[data-nm2="row-album"]{display:none}[data-nm2="playbar"]{grid-template-columns:180px 1fr 180px;padding:0 15px;gap:10px}[data-nm2="playbar"] [data-nm2="quality"]{display:none}}
@@ -542,7 +565,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-theme="light"] [data-nm2="source-panel"]{background:#fff;border-color:rgba(20,25,30,.10)}
 
 /* 设置子页:分组卡片(标题在卡内,行间细分隔) */
-[data-nm2="section"][data-variant="panel"]{margin:0 0 16px;padding:4px 22px 6px;border:1px solid rgba(255,255,255,.08);border-radius:18px;background:rgba(255,255,255,.028)}
+[data-nm2="section"][data-variant="panel"]{margin:0;gap:0;padding:4px 22px 6px;border:1px solid rgba(255,255,255,.08);border-radius:18px;background:rgba(255,255,255,.028)}
 [data-nm2="section"][data-variant="panel"] [data-nm2="section-head"]{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;margin:16px 0 10px;padding:0;border:0;min-height:0}
 [data-nm2="section"][data-variant="panel"] [data-nm2="section-title"]{font-size:15px;line-height:22px;font-weight:600;letter-spacing:-.1px}
 [data-nm2="section"][data-variant="panel"] [data-nm2="section-note"]{display:block;margin:0;font-size:11.5px;line-height:17px;color:var(--nm2-text3);max-width:720px}
@@ -559,7 +582,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-nm2="source-master-title"]{font-size:13px;font-weight:600;color:var(--nm2-text)}
 [data-nm2="source-master-help"]{font-size:12px;line-height:18px;color:var(--nm2-text3)}
 /* ===== 1203c 设置子页对齐 Docker Web settings-section ===== */
-[data-nm2="section"][data-variant="panel"]{margin:0 0 16px;padding:20px;border:1px solid var(--nm2-hover);border-radius:15px;background:rgba(255,255,255,.028)}
+[data-nm2="section"][data-variant="panel"]{margin:0;gap:0;padding:20px;border:1px solid var(--nm2-hover);border-radius:15px;background:rgba(255,255,255,.028)}
 [data-nm2="section"][data-variant="panel"] [data-nm2="section-head"]{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:4px;margin:0 0 12px;padding:0;border:0;min-height:0}
 [data-nm2="section"][data-variant="panel"] [data-nm2="section-title"]{grid-column:1;grid-row:1;font-size:20px;line-height:26px;font-weight:600;letter-spacing:-.5px;margin:0}
 [data-nm2="section"][data-variant="panel"] [data-nm2="section-note"]{grid-column:1;grid-row:2;display:block;margin:0;font-size:12px;line-height:18px;color:var(--nm2-text3);max-width:none}
@@ -763,6 +786,8 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-theme="light"] [data-nm2="source-switch-menu"]{background:#fff;box-shadow:0 14px 40px rgba(20,25,30,.16)}
 [data-theme="light"] [data-nm2="product-cover"]{background:#e7eaee}
 @media (max-width:1180px){[data-nm2="product-wall"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:1100px){[data-nm2="playlist-grid"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){[data-nm2="playlist-grid"]{grid-template-columns:repeat(2,minmax(0,1fr))}[data-nm2="mymusic-quick"]{grid-template-columns:1fr}[data-nm2="grid"][data-variant="two"]{grid-template-columns:1fr}}
 `;
 
 export function mountNM2Styles() {

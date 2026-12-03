@@ -173,7 +173,7 @@ function LocalServerSection() {
   };
 
   return <Section panel title="本地后台服务器" note="桌面端独有：在本机内嵌完整后端，仅监听 127.0.0.1:9527，用户数据保存在本机应用目录。">
-    <SettingRow label="启用本地后端" help="开启后在本机运行完整 NextMusic 服务" toggle={s.enableLocalServer} onToggle={onToggle} value={running ? '✓ 运行中 · 9527' : '未运行'} />
+    <SettingRow label="启用本地后端" help="开启后在本机运行完整 NextMusic 服务" toggle={s.enableLocalServer} onToggle={onToggle} value={running ? '运行中 · 9527' : '未运行'} />
     <View dataSet={nm('detail-actions')}>
       <Button title="打开后台管理" disabled={!running || busy} onPress={() => nav.go('admin')} />
     </View>
@@ -432,7 +432,12 @@ export function DownloadsScreen() {
     </Section>
 
     <Section panel title="本机缓存">
-      <SettingRow label="链接缓存" help="链接缓存=本次打开期间复用取链地址，切歌零等待；桌面端只缓存取链地址，不落音频文件。" toggle={s.enableSongUrlCache !== false} onToggle={v => settings.set('enableSongUrlCache', v)} />
+      <SettingRow label="自动缓存方式" help={s.cacheMode === 'file' ? '歌曲文件：把完整音频缓存到本机，断网也能播放，占用磁盘空间。' : '歌曲链接：只缓存取链地址，不落音频文件，节省磁盘空间。'} />
+      <View dataSet={nm('pills')}>
+        <Press name="pill" active={s.cacheMode === 'file'} onPress={() => settings.set('cacheMode', 'file')}><Text dataSet={nm('pill-text')}>歌曲文件</Text></Press>
+        <Press name="pill" active={s.cacheMode === 'link'} onPress={() => settings.set('cacheMode', 'link')}><Text dataSet={nm('pill-text')}>歌曲链接</Text></Press>
+      </View>
+      <SettingRow label="链接缓存" help="播放期间复用取链地址，切歌零等待；与上面的缓存方式相互独立。" toggle={s.enableSongUrlCache !== false} onToggle={v => settings.set('enableSongUrlCache', v)} />
     </Section>
 
     <Section panel title="云曲库缓存">

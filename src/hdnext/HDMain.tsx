@@ -190,10 +190,10 @@ function ModalHost() {
     nav.notify(`已加入「${pl.name}」`); close();
   };
   return <View dataSet={nm('modal-backdrop')}><View dataSet={nm('modal')}>
-    <View dataSet={nm('modal-head')}><Text dataSet={nm('page-title')} style={{ fontSize: 20 }}>{nav.modal?.title || (type === 'song' ? '歌曲操作' : type === 'quality' ? '播放音质' : type === 'speed' ? '播放设置' : type === 'sleep' ? '定时停止' : type === 'options' ? '播放设置' : type === 'playlists' ? '歌单操作' : '设置')}</Text><IconButton icon="close" label="关闭" onPress={close} /></View>
+    <View dataSet={nm('modal-head')}><Text dataSet={nm('modal-title')}>{nav.modal?.title || (type === 'song' ? '歌曲操作' : type === 'quality' ? '播放音质' : type === 'speed' ? '播放设置' : type === 'sleep' ? '定时停止' : type === 'options' ? '播放设置' : type === 'playlists' ? '收藏到歌单' : '设置')}</Text><IconButton icon="close" label="关闭" onPress={close} /></View>
     {type === 'song' && song ? <><View dataSet={nm('setting-row')}><View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden' }}><Artwork song={song} /></View><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{song.name}</Text><Text dataSet={nm('setting-help')}>{song.singer}</Text></View></View>
       <ModalRow icon="play" title="立即播放" onPress={() => { p.playSong(song, p.queue.length ? p.queue : [song]); close(); }} /><ModalRow icon="next" title="下一首播放" onPress={() => { p.playNextUp(song); close(); nav.notify('已设为下一首'); }} />
-      <ModalRow icon="add" title="添加到队列" onPress={() => { p.appendQueue(song); close(); nav.notify('已加入队列'); }} /><ModalRow icon="heart" title={fav.faved ? '已收藏 · 管理歌单' : '收藏到歌单'} onPress={() => nav.openModal({ type: 'playlists', song, title: '收藏到歌单' })} />
+      <ModalRow icon="add" title="添加到队列" onPress={() => { p.appendQueue(song); close(); nav.notify('已加入队列'); }} /><ModalRow icon="heart" title={fav.faved ? '取消收藏' : '收藏到歌单'} onPress={() => { if (fav.faved) { void fav.toggle(); close(); nav.notify('已取消收藏'); } else nav.openModal({ type: 'playlists', song, title: '收藏到歌单' }); }} />
       <ModalRow icon="download" title="下载歌曲" onPress={() => download(song)} />
       <ModalRow icon="comments" title="查看评论" onPress={() => { close(); nav.go('comments', { song }); }} /><ModalRow icon="artist" title="搜索歌手" onPress={() => { close(); nav.go('search', { q: song.singer }); }} /></>
       : type === 'playlists' ? <>{song ? <ModalRow icon="heart" title="我喜欢的" sub={fav.faved ? '已收藏 · 点击取消' : '收藏到这里'} onPress={() => { fav.toggle(); close(); }} /> : null}

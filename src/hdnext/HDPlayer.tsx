@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { Icon } from '../theme/Icon';
 import { usePlayer, usePlayerProgress } from '../state/PlayerProvider';
 import { useFav } from '../state/useFav';
@@ -36,7 +36,7 @@ export function Playbar() {
     <View dataSet={nm('now')}>
       <Press name="now-cover" onPress={nav.openPlayer} label="打开专注播放"><Art uri={song?.img} /></Press>
       <View dataSet={nm('now-copy')}><Text dataSet={nm('now-state')}>{song ? (p.playing ? '正在播放' : '已暂停') : '等待播放'}</Text><Press onPress={nav.openPlayer}><Text dataSet={nm('now-title')} numberOfLines={1}>{song?.name || '未在播放'}</Text></Press><Text dataSet={nm('now-artist')} numberOfLines={1}>{song ? `${song.singer}${song.albumName ? ` · ${song.albumName}` : ''}` : 'NextMusic · 好音乐一直在'}</Text></View>
-      {song ? <IconButton icon="heart" label="收藏到歌单" active={fav.faved} onPress={() => nav.openModal({ type: 'playlists', song, title: '收藏到歌单' })} /> : null}
+      {song ? <IconButton icon="heart" label={fav.faved ? '取消收藏' : '收藏到歌单'} active={fav.faved} onPress={() => { if (fav.faved) { void fav.toggle(); nav.notify('已取消收藏'); } else nav.openModal({ type: 'playlists', song, title: '收藏到歌单' }); }} /> : null}
     </View>
     <View dataSet={nm('playback')}>
       <View dataSet={nm('transport')}>
@@ -57,8 +57,42 @@ export function Playbar() {
   </View>;
 }
 
+function LyricsPanel({ lines, position, onSeek }: { lines: LyricLine[]; position: number; onSeek: (t: number) => void }) {
+  const ref = useRef<ScrollView>(null);
+  const offsets = useRef<number[]>([]);
+  const [height, setHeight] = useState(0);
+  let active = -1;
+  for (let i = 0; i < lines.length; i++) if (lines[i].t <= position + 0.15) active = i;
+  useEffect(() => {
+    if (active < 0) return;
+    const measured = offsets.current[active];
+    const y = typeof measured === 'number' && measured > 0 ? measured : active * 52;
+    const viewport = height || 320;
+    const top = Math.max(0, y - viewport / 2 + 18);
+    const anyRef = ref.current as any;
+    const node = anyRef?.getScrollableNode?.();
+    if (node && typeof node.scrollTop === 'number') node.scrollTop = top;
+    else anyRef?.scrollTo?.({ y: top, animated: true });
+  }, [active, height, lines.length]);
+  if (!lines.length) return <View dataSet={nm('lyrics-empty')}>
+    <Icon name="music" size={26} color="#737373" />
+    <Text dataSet={nm('lyrics-empty-title')}>这首歌曲暂时没有歌词</Text>
+    <Text dataSet={nm('lyrics-empty-sub')}>歌词入库后会自动显示在这里</Text>
+  </View>;
+  return <ScrollView ref={ref} dataSet={nm('lyrics-scroll')} showsVerticalScrollIndicator={false} onLayout={e => setHeight(e.nativeEvent.layout.height || 0)}>
+    <View dataSet={nm('lyrics-inner')}>
+      {lines.map((l, i) => <Press key={i} onPress={() => onSeek(l.t)} label={l.text}>
+        <View dataSet={i === active ? nm('lyric-line', 'active') : nm('lyric-line')} onLayout={e => { offsets.current[i] = e.nativeEvent.layout.y; }}>
+          <Text dataSet={nm('lyric-text')}>{l.text}</Text>
+          {l.trans ? <Text dataSet={nm('lyric-trans')}>{l.trans}</Text> : null}
+        </View>
+      </Press>)}
+    </View>
+  </ScrollView>;
+}
+
 export function PlayerView({ onClose }: { onClose?: () => void }) {
-  const nav = useNM2Nav(); const p = usePlayer(); const fav = useFav(p.current); const song = p.current;
+  const nav = useNM2Nav(); const p = usePlayer(); const { position } = usePlayerProgress(); const fav = useFav(p.current); const song = p.current;
   const appearance = useSettings();
   const [view, setView] = useState('歌曲');
   const lyric = useAsync(() => song ? lxapi.lyric(song).catch(() => ({})) : Promise.resolve({}), [song?.source, song?.songmid], {} as any);
@@ -85,21 +119,24 @@ export function PlayerView({ onClose }: { onClose?: () => void }) {
       </View>
     </View>
     <View dataSet={nm('focus-grid')}>
-      <View dataSet={nm('product-disc')} data-playing={p.playing ? '1' : '0'}>
+      <View dataSet={nm('product-disc', p.playing ? 'playing' : 'paused')}>
         <Image dataSet={nm('disc-face')} source={discFace} resizeMode="cover" />
-        <View dataSet={nm('disc-cover')}><Art uri={song.img} /></View>
+        <View dataSet={nm('disc-cover')}><Art uri={song.img} round /></View>
       </View>
-      <View dataSet={nm('focus-info')}>
-        <Text dataSet={nm('eyebrow')}>NEXTMUSIC / 正在播放</Text>
-        <View dataSet={nm('normal-player-info')}>
-          <Text dataSet={nm('focus-title')} numberOfLines={2}>{song.name}</Text>
-          <Press onPress={() => { close(); nav.go('search', { q: song.singer }); }}><Text dataSet={nm('focus-artist')}>{song.singer}{song.albumName ? ` · ${song.albumName}` : ''}</Text></Press>
-        </View>
-        {view === '歌词' ? <View dataSet={nm('lyrics')}>
-          {lyric.loading ? <Text style={{ color: '#b3b3b3', fontSize: 14 }}>歌词加载中…</Text>
-            : !lyricLines.length ? <Text style={{ color: '#b3b3b3', fontSize: 14 }}>这首歌曲暂时没有歌词</Text>
-            : lyricLines.slice(0, 40).map((l, i) => <View key={i} style={{ marginBottom: 10 }}><Text style={{ color: '#eee', fontSize: 15, lineHeight: 22 }}>{l.text}</Text>{l.trans ? <Text style={{ color: '#888', fontSize: 12, lineHeight: 18, marginTop: 2 }}>{l.trans}</Text> : null}</View>)}
-        </View> : null}
+      <View dataSet={nm('focus-info', view === '歌词' ? 'lyrics' : 'song')}>
+        <Text dataSet={nm('eyebrow')}>{view === '歌词' ? 'NEXTMUSIC / 歌词' : 'NEXTMUSIC / 正在播放'}</Text>
+        {view === '歌曲'
+          ? <View dataSet={nm('normal-player-info')}>
+            <Text dataSet={nm('focus-title')} numberOfLines={2}>{song.name}</Text>
+            <Press onPress={() => { close(); nav.go('search', { q: song.singer }); }}><Text dataSet={nm('focus-artist')}>{song.singer}{song.albumName ? ` · ${song.albumName}` : ''}</Text></Press>
+          </View>
+          : <View dataSet={nm('lyrics-head')}>
+            <Text dataSet={nm('lyrics-head-title')} numberOfLines={1}>{song.name}</Text>
+            <Text dataSet={nm('lyrics-head-artist')} numberOfLines={1}>{song.singer}{song.albumName ? ` · ${song.albumName}` : ''}</Text>
+          </View>}
+        {view === '歌词' ? (lyric.loading
+          ? <View dataSet={nm('lyrics-empty')}><Text dataSet={nm('lyrics-empty-sub')}>歌词加载中…</Text></View>
+          : <LyricsPanel lines={lyricLines} position={position} onSeek={t => p.seekTo(t)} />) : null}
         <Text dataSet={nm('player-source')}>来源 · {sourceLabel(song.source)}</Text>
         <View dataSet={nm('timeline')}><SeekBar large /></View>
         <View dataSet={nm('transport')}>
@@ -108,7 +145,7 @@ export function PlayerView({ onClose }: { onClose?: () => void }) {
           <IconButton icon="next" label="下一首" onPress={p.skipNext} size={25} />
         </View>
         <View dataSet={nm('focus-tools')}>
-          <Button icon="heart" title={fav.faved ? '已收藏' : '收藏'} onPress={() => nav.openModal({ type: 'playlists', song, title: '收藏到歌单' })} />
+          <Button icon="heart" title={fav.faved ? '取消收藏' : '收藏'} onPress={() => { if (fav.faved) { void fav.toggle(); nav.notify('已取消收藏'); } else nav.openModal({ type: 'playlists', song, title: '收藏到歌单' }); }} />
           <Button icon="queue" title="队列" onPress={() => { close(); nav.go('queue'); }} />
           <Button icon="more" title="更多" onPress={() => nav.openModal({ type: 'options' })} />
         </View>
