@@ -45,6 +45,6 @@ export const ROUTE_TITLES: Record<string, string> = {
   queue: '播放队列', settings: '设置', server: '服务器与账号', sources: '音源管理', appearance: '外观与布局', allsettings: '全部设置',
   playback: '播放与队列', backup: '备份与迁移', admin: '后台管理',
   fx: '均衡器与音效', downloads: '下载与缓存', about: '关于 NextMusic', login: '登录账号', signup: '创建账号',
-  cloud: '云曲库', public: '公共曲库', device: '本机音乐', provider: '媒体库连接', providers: '媒体库连接',
+  cloud: '云曲库', public: '公共曲库', device: '本机音乐', provider: '媒体库', providers: '媒体库连接',
   import: '导入歌单', license: '会员中心', manual: '使用手册', comments: '歌曲评论', cast: '播放设备',
 };

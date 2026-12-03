@@ -532,6 +532,27 @@ export const providerApi = {
     return [];
   },
 
+  /** 新歌速递（听风=newsong 原始顺序，供详情页「新歌速递」段；其他源回退随机歌曲） */
+  async newSongs(a: ProviderAcct, limit = 8): Promise<SongItem[]> {
+    if (a.type === 'tingfeng') {
+      return tfRun(a, async s => {
+        const d = await tfCall<TfSongList>(s, '/api/v1/netease/newsong?area=0', { timeout: 20000 });
+        return d.songs.slice(0, limit).map(x => tfToSongItem(x, a.id));
+      });
+    }
+    return (await providerApi.randomSongs(a, limit)).slice(0, limit);
+  },
+
+  /** 媒体库概况（听风：NAS 曲库真实曲目数与专辑数，供媒体库页连接卡统计；其他源返回 null 由调用方兜底） */
+  async libraryStats(a: ProviderAcct): Promise<{ albums: number; songs: number } | null> {
+    if (a.type !== 'tingfeng') return null;
+    return tfRun(a, async s => {
+      const lib = await tfUserLib(s);
+      const albums = new Set(lib.downloaded.map(x => x.album).filter(Boolean));
+      return { albums: albums.size, songs: lib.downloaded.length };
+    });
+  },
+
   /** 源内搜索（[老板 1010·听风重规划] 真端点 netease/search=50 条；其余源引擎未接线→明示报错，前端不渲染搜索位不造假） */
   async search(a: ProviderAcct, keyword: string): Promise<SongItem[]> {
     const kw = keyword.trim();
@@ -896,3 +917,33 @@ export const providerApi = {
     } finally { clearTimeout(t); }
   },
 };
+
+// [老板令1121] 第三方媒体库配置服务端同步——登录后与 web 端共库(/api/user/providers):本机为源推上,空机拉回
+import { api as _nmApi, store as _nmStore } from './server';
+function _provPush() {
+  const stripped = readAll().map(a => {
+    const { token, userId, root, tfRefresh, clientId, ...rest } = a; // 会话态不上行,只同步连接配置(含 pass 供他端连接)
+    return rest;
+  });
+  void _nmApi.providersPush(stripped);
+}
+const _origSave = providers.save.bind(providers);
+providers.save = (a: ProviderAcct) => { const r = _origSave(a); _provPush(); return r; };
+const _origRemove = providers.remove.bind(providers);
+providers.remove = (id: string) => { _origRemove(id); _provPush(); };
+let _provSyncBooted = false;
+(function _provBootSync() {
+  const timer = setInterval(() => {
+    if (_provSyncBooted) return clearInterval(timer);
+    if (_nmStore.base && _nmStore.token) {
+      _provSyncBooted = true; clearInterval(timer);
+      void _nmApi.providersPull().then(serverList => {
+        if (!Array.isArray(serverList)) return;
+        const local = readAll();
+        if (serverList.length && !local.length) { writeAll(serverList as ProviderAcct[]); }
+        else if (local.length) { _provPush(); }
+      }).catch(() => {});
+    }
+  }, 3000);
+  setTimeout(() => clearInterval(timer), 120000);
+})();

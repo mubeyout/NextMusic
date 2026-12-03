@@ -372,16 +372,36 @@ export function LibraryScreen() {
   const nav = useNM2Nav(); const { token } = useApp(); const [tick, setTick] = useState(0);
   const accounts = providers.all();
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [connStats, setConnStats] = useState<Record<string, { albums: number; songs: number }>>({});
+  useEffect(() => {
+    let dead = false;
+    void Promise.all(accounts.map(a => providerApi.libraryStats(a).then(s => [a.id, s] as const).catch(() => [a.id, null] as const)))
+      .then(rows => {
+        if (dead) return;
+        const next: Record<string, { albums: number; songs: number }> = {};
+        for (const [id, s] of rows) if (s) next[id] = s;
+        setConnStats(next);
+      });
+    return () => { dead = true; };
+  }, [accounts.map(a => a.id).join('|'), tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const stats = useAsync(async () => {
-    const [pub, cloud, device] = await Promise.all([myLib.stats('public').catch(() => null), token ? myLib.stats().catch(() => null) : null, deviceSongsDetailed().catch(() => [])]);
-    return { pub, cloud, device };
-  }, [token, tick], { pub: null, cloud: null, device: [] as SongItem[] });
+    const [pub, cloud, pubHome, cloudHome, device] = await Promise.all([
+      myLib.stats('public').catch(() => null),
+      token ? myLib.stats().catch(() => null) : null,
+      myLib.home('public').catch(() => null),
+      token ? myLib.home().catch(() => null) : null,
+      deviceSongsDetailed().catch(() => []),
+    ]);
+    return { pub, cloud, pubHome, cloudHome, device };
+  }, [token, tick], { pub: null, cloud: null, pubHome: null, cloudHome: null, device: [] as SongItem[] });
   const pubCount = stats.data.pub?.songs || 0;
-  return <Page><PageHead title="媒体库" />
+  const pubCovers = (stats.data.pubHome?.recent || []).slice(0, 3).map(s => toSongItem(s, 'public').img).filter(Boolean) as string[];
+  const cloudCovers = (stats.data.cloudHome?.recent || []).slice(0, 3).map(s => toSongItem(s).img).filter(Boolean) as string[];
+  return <Page><Text dataSet={nm('library-sub')}>让每一处收藏，都能在这里听见</Text>
     <Section title="曲库"><Grid variant="three">
-      <MediaEntry title="公共曲库" kicker="服务器公开的音乐内容" sub={`${pubCount} 首公共曲目`} onPress={() => nav.go('public')} />
-      <MediaEntry title={token ? '云曲库' : '登录后使用云曲库'} kicker="服务器个人音乐空间 · 缓存与下载" sub={token ? `${stats.data.cloud?.songs || 0} 首 · 服务器` : '登录服务器账号后开启'} onPress={() => nav.go(token ? 'cloud' : 'login')} />
-      <MediaEntry title="本机音乐" kicker="浏览器导入 · 不上传服务器" sub="导入音频后离线可播" wave onPress={() => nav.go('device')} />
+      <MediaEntry title="公共曲库" kicker="服务器公开的音乐内容" sub={`${pubCount} 首公共曲目`} covers={pubCovers} tone="public" onPress={() => nav.go('public')} />
+      <MediaEntry title={token ? '云曲库' : '登录后使用云曲库'} kicker="服务器个人音乐空间 · 缓存与下载" sub={token ? `${stats.data.cloud?.songs || 0} 首 · 服务器` : '登录服务器账号后开启'} covers={cloudCovers} tone="cloud" onPress={() => nav.go(token ? 'cloud' : 'login')} />
+      <MediaEntry title="本机音乐" kicker="浏览器导入 · 不上传服务器" sub="导入音频后离线可播" tone="local" onPress={() => nav.go('device')} />
     </Grid></Section>
     <Section title="第三方媒体库" actions={<>
       <Press name="lib-manage" onPress={() => nav.go('providers')}><Text dataSet={nm('lib-manage-text')}>管理连接</Text><Icon name="chevronright" size={13} color="#989898" /></Press>
@@ -390,8 +410,8 @@ export function LibraryScreen() {
       {accounts.length ? <View dataSet={nm('conn-grid')}>{accounts.map(a => {
         let host = a.base; try { host = new URL(a.base).host || host; } catch { /* keep raw */ }
         return <View key={a.id} dataSet={nm('conn-card')}>
-          <Press name="conn-main" onPress={() => nav.go('provider', { id: a.id, title: a.name })}>
-            <View dataSet={nm('conn-brand')}><Icon name="server" size={20} color={GREEN} /></View>
+          <Press name="conn-main" onPress={() => nav.go('provider', { id: a.id })}>
+            <View dataSet={nm('conn-brand')}><BrandIcon name={a.type as any} size={30} /></View>
             <View dataSet={nm('conn-copy')}>
               <Text dataSet={nm('conn-kicker')}>{PROVIDER_META[a.type]?.label || a.type}</Text>
               <Text dataSet={nm('conn-name')}>{a.name}</Text>
@@ -400,9 +420,9 @@ export function LibraryScreen() {
             <Icon name="chevronright" size={15} color="#737373" />
           </Press>
           <View dataSet={nm('conn-foot')}>
-            <Text dataSet={nm('conn-stat')}>已保存 · 尚未读取内容</Text>
+            <Text dataSet={nm('conn-stat')}>{connStats[a.id] ? `${connStats[a.id].albums} 张专辑 · ${connStats[a.id].songs} 首歌曲` : '已保存 · 尚未读取内容'}</Text>
             <View dataSet={nm('conn-acts')}>
-              <Press name="conn-act" onPress={() => nav.go('provider', { id: a.id, title: a.name })}><Text dataSet={nm('conn-act-text')}>连接设置</Text></Press>
+              <Press name="conn-act" onPress={() => nav.go('provider', { id: a.id })}><Text dataSet={nm('conn-act-text')}>连接设置</Text></Press>
               <Press name="conn-act" onPress={() => { if (confirmDel !== a.id) { setConfirmDel(a.id); return; } providers.remove(a.id); setConfirmDel(null); setTick(t => t + 1); }}>
                 <Text dataSet={confirmDel === a.id ? nm('conn-danger') : nm('conn-act-text')}>{confirmDel === a.id ? '确认移除？' : '移除'}</Text>
               </Press>
@@ -417,21 +437,17 @@ export function LibraryScreen() {
           <Press name="lib-add" onPress={() => nav.go('provider')}><Text dataSet={nm('lib-add-text')}>添加连接</Text></Press>
         </View>}
     </Section>
-    <Press name="library-offline" onPress={() => nav.go('downloads')}>
-      <Icon name="download" size={20} color="#b3b3b3" />
-      <View dataSet={nm('library-offline-copy')}><Text dataSet={nm('library-offline-title')}>下载与缓存</Text><Text dataSet={nm('library-offline-sub')}>查看下载中、已完成的音乐</Text></View>
-      <Icon name="chevronright" size={15} color="#737373" />
-    </Press>
   </Page>;
 }
-function MediaEntry({ title, kicker, sub, wave, onPress }: { title: string; kicker: string; sub: string; wave?: boolean; onPress: () => void }) {
-  return <Press name="media-entry" onPress={onPress}>
+function MediaEntry({ title, kicker, sub, wave, covers, tone, onPress }: { title: string; kicker: string; sub: string; wave?: boolean; covers?: string[]; tone: 'public' | 'cloud' | 'local'; onPress: () => void }) {
+  return <Press name="media-entry" variant={tone} onPress={onPress} label={title}>
     <View dataSet={nm('media-entry-copy')}>
       <Text dataSet={nm('media-entry-kicker')}>{kicker}</Text>
       <Text dataSet={nm('media-entry-title')}>{title}</Text>
       <Text dataSet={nm('media-entry-sub')}>{sub}</Text>
     </View>
-    {wave ? <Icon name="library" size={16} color="#989898" /> : null}
+    {tone === 'local' ? <View dataSet={nm('media-entry-icon')}><Icon name="library" size={44} color="#ffffff59" /></View>
+      : covers?.length ? <View dataSet={nm('lib-art-stack')}>{covers.map((u, i) => <View key={`${u}${i}`} dataSet={nm('lib-art', `s${i}`)}><Art uri={u} /></View>)}</View> : null}
   </Press>;
 }
 
@@ -456,6 +472,32 @@ export function DeviceScreen() {
 
 type ProvKind = 'albums' | 'artists' | 'playlists';
 
+// Web discovery 的 product-wall 卡：无底色无边框，封面 1.3、名称 17、副信息 13
+function ProductCard({ name, cover, sub, seed, onOpen }: { name: string; cover?: string; sub?: string; seed?: string; onOpen: () => void }) {
+  return <Press name="product-card" onPress={onOpen} label={name}>
+    <View dataSet={nm('product-cover')}><Art uri={cover} seed={seed || name} /></View>
+    <Text dataSet={nm('product-name')} numberOfLines={1}>{name}</Text>
+    {sub ? <Text dataSet={nm('product-sub')} numberOfLines={1}>{sub}</Text> : null}
+  </Press>;
+}
+
+// Web discovery 的 song-entry：54 封面 / 18 歌名 / 13 歌手·专辑 / 时长 / 更多
+function ProductSong({ song, songs, onPlay, onMore }: {
+  song: SongItem; songs: SongItem[]; onPlay: (s: SongItem, list?: SongItem[]) => void; onMore?: (s: SongItem) => void;
+}) {
+  return <View dataSet={nm('song-entry')}>
+    <Press name="song-entry-main" onPress={() => onPlay(song, songs)} label={`${song.name} ${song.singer}`}>
+      <View dataSet={nm('song-entry-cover')}><Art uri={song.img} seed={song.songmid || `${song.name}${song.singer}`} /></View>
+      <View dataSet={nm('song-entry-copy')}>
+        <Text dataSet={nm('song-entry-name')} numberOfLines={1}>{song.name}</Text>
+        <Text dataSet={nm('song-entry-sub')} numberOfLines={1}>{[song.singer, song.albumName].filter(Boolean).join(' · ')}</Text>
+      </View>
+      <Text dataSet={nm('song-entry-time')}>{song.interval || ''}</Text>
+    </Press>
+    {onMore ? <IconButton icon="more" label="更多" size={18} onPress={() => onMore(song)} /> : null}
+  </View>;
+}
+
 export function ProviderScreen() {
   const nav = useNM2Nav(); const { playSong, current } = usePlayer();
   const existing = nav.route.params?.id ? providers.get(nav.route.params.id) : null;
@@ -471,9 +513,12 @@ export function ProviderScreen() {
   const [results, setResults] = useState<SongItem[] | null>(null);
   const [wdPath, setWdPath] = useState('/');
   const [filter, setFilter] = useState(''); const [view, setView] = useState<'grid' | 'list'>('grid'); const [sortName, setSortName] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const searchRef = React.useRef<TextInput>(null);
 
   useEffect(() => {
     if (!existing || existing.type === 'webdav') return;
+    if (existing.type === 'tingfeng') return; // 听风走 discovery 四段式，不显示分类 Tab/数量
     let dead = false;
     Promise.all([
       providerApi.albums(existing).then(l => l.length).catch(() => 0),
@@ -494,6 +539,12 @@ export function ProviderScreen() {
     if (!existing || existing.type !== 'webdav') return null;
     return await providerApi.webdavList(existing, wdPath);
   }, [existing?.id, wdPath, tick], null as null | { dirs: { name: string; path: string }[]; songs: SongItem[] });
+
+  // 听风「新歌速递」固定 8 首（Web discovery 第四段；其他源不展示）
+  const news = useAsync(async () => {
+    if (!existing || existing.type !== 'tingfeng') return [] as SongItem[];
+    return await providerApi.newSongs(existing, 8);
+  }, [existing?.id, tick], [] as SongItem[]);
 
   const save = async () => {
     if (!base.trim()) return nav.notify('请填写服务器地址'); setBusy(true);
@@ -521,6 +572,26 @@ export function ProviderScreen() {
       const shuffled = [...list].sort(() => Math.random() - 0.5);
       playSong(shuffled[0], shuffled);
     } catch (e) { nav.notify((e as Error)?.message || '随机播放失败'); }
+  };
+
+  // Web「播放全部」：我的音乐各分组 + 新歌速递合并，去重后一次性入队
+  const playAll = async () => {
+    if (!existing) return;
+    try {
+      let pls = (data.data?.list || []) as any[];
+      if (!pls.length) pls = await providerApi.playlists(existing);
+      const ids = pls.filter(p => /^(liked:|recent:|dl:|mine:)/.test(String(p.id))).map(p => String(p.id));
+      const groups = await Promise.all(ids.map(id => providerApi.playlistSongs(existing, id).catch(() => [] as SongItem[])));
+      const merged: SongItem[] = [];
+      const seen = new Set<string>();
+      for (const s of [...groups.flat(), ...news.data]) {
+        const k = `${s.source}:${s.songmid}`;
+        if (seen.has(k)) continue;
+        seen.add(k); merged.push(s);
+      }
+      if (!merged.length) return nav.notify('媒体库里还没有可播放的歌曲');
+      playSong(merged[0], merged);
+    } catch (e) { nav.notify((e as Error)?.message || '播放全部失败'); }
   };
 
   if (existing && !editing) {
@@ -555,6 +626,83 @@ export function ProviderScreen() {
     const parentWd = wdPath === '/' ? '/' : wdPath.replace(/\/[^\/]+\/?$/, '') || '/';
     const wdCount = wd.data ? `${wd.data.dirs.length} 个文件夹 · ${wd.data.songs.length} 首已读取歌曲` : '正在读取远程目录';
     const tools = (kind === 'albums' ? openAlbum : kind === 'artists' ? openArtist : openPlaylist);
+
+    // 听风：对齐 Web provider-adapted[data-family=discovery] 四段式（我的音乐 / 推荐歌单 / 排行榜 / 新歌速递）
+    if (existing.type === 'tingfeng') {
+      const all = items as any[];
+      const byId = (p: string) => all.find(it => String(it.id).startsWith(p));
+      const mineOrder = ['dl:', 'liked:', 'recent:'];
+      const mine = [...mineOrder.map(p => byId(p)).filter(Boolean), ...all.filter(it => String(it.id).startsWith('mine:'))] as any[];
+      const recs = all.filter(it => String(it.id).startsWith('pl:'));
+      const tops = all.filter(it => String(it.id).startsWith('top:'));
+      const tfTitle = (p: any) => {
+        const id = String(p.id);
+        if (id === 'dl:') return '已下载';
+        if (id === 'liked:') return '我喜欢';
+        if (id === 'recent:') return '最近播放';
+        return p.name;
+      };
+      const otherProvs = providers.all().filter(p => p.id !== existing.id);
+      return <Page>
+        <View dataSet={nm('source-head')}>
+          <View dataSet={nm('source-logo')}><BrandIcon name={existing.type as any} size={48} /></View>
+          <View dataSet={nm('source-title')}>
+            <Text dataSet={nm('source-small')}>{label}</Text>
+            <Text dataSet={nm('source-name')} numberOfLines={1}>{existing.name}</Text>
+            <Text dataSet={nm('source-host')} numberOfLines={1}>{existing.base}</Text>
+          </View>
+          <View dataSet={nm('source-switch-wrap')}>
+            <Press name="source-switch" onPress={() => setSwitchOpen(v => !v)} label="切换媒体库">
+              <Text dataSet={nm('source-switch-text')} numberOfLines={1}>{existing.name}</Text>
+              <Text dataSet={nm('source-switch-caret')}>▾</Text>
+            </Press>
+            {switchOpen ? <View dataSet={nm('source-switch-menu')}>
+              {otherProvs.length ? otherProvs.map(p => <Press key={p.id} name="source-switch-item" onPress={() => { setSwitchOpen(false); nav.go('provider', { id: p.id }); }}>
+                <Text dataSet={nm('source-switch-item-text')} numberOfLines={1}>{p.name}</Text>
+              </Press>) : <Text dataSet={nm('source-switch-empty')}>没有其他媒体库</Text>}
+            </View> : null}
+          </View>
+          <View dataSet={nm('source-actions')}>
+            <Button primary icon="play" title="播放全部" onPress={playAll} />
+            <Button icon="shuffle" title="随机播放" onPress={randomPlay} />
+            <IconButton icon="search" label="搜索" onPress={() => searchRef.current?.focus()} />
+            <IconButton icon="settings" label="连接设置" onPress={() => setEditing(true)} />
+            <IconButton icon="refresh" label="刷新" onPress={() => setTick(t => t + 1)} />
+          </View>
+        </View>
+
+        <View dataSet={nm('source-search')}>
+          <Icon name="search" size={18} color="#989898" />
+          <TextInput ref={searchRef} dataSet={nm('prov-search')} value={q} onChangeText={setQ}
+            placeholder={`在 ${existing.name} 中搜索歌曲`} placeholderTextColor="#737373"
+            autoCapitalize="none" autoCorrect={false} returnKeyType="search" onSubmitEditing={doSearch}
+            style={{ flex: 1, minWidth: 0 }} />
+          {searching ? <Text dataSet={nm('source-search-hint')}>搜索中…</Text> : null}
+        </View>
+
+        {results !== null ? <Section title={`搜索结果 · ${results.length} 首`} actions={<Press name="lib-manage" onPress={() => setResults(null)}><Text dataSet={nm('lib-manage-text')}>返回浏览</Text><Icon name="chevronright" size={13} color="#989898" /></Press>}>
+          {results.length ? <SongList songs={results} current={current} onPlay={s => playSong(s, results)} onMore={nav.songMenu} />
+            : <Empty title="没有找到歌曲" sub={`「${q.trim()}」在 ${existing.name} 中没有结果`} />}
+        </Section> : data.loading && !all.length ? <Empty loading title="正在读取媒体库" />
+          : data.error ? <Empty title="暂时无法读取媒体库" sub={data.error} action={<Button title="重试" onPress={() => setTick(t => t + 1)} />} />
+            : <View dataSet={nm('provider-discovery')}>
+              {mine.length ? <Section title="我的音乐">
+                <View dataSet={nm('product-wall')}>{mine.map(p => <ProductCard key={p.id} name={tfTitle(p)} cover={p.cover} sub={p.songCount ? `${p.songCount} 首` : '0 首'} seed={p.id} onOpen={() => openPlaylist(p)} />)}</View>
+              </Section> : null}
+              {recs.length ? <Section title="推荐歌单">
+                <View dataSet={nm('product-wall')}>{recs.map(p => <ProductCard key={p.id} name={p.name} cover={p.cover} sub={p.songCount ? `${p.songCount} 首` : undefined} seed={p.id} onOpen={() => openPlaylist(p)} />)}</View>
+              </Section> : null}
+              {tops.length ? <Section title="排行榜">
+                <View dataSet={nm('product-wall')}>{tops.map(p => <ProductCard key={p.id} name={p.name} cover={p.cover} sub="排行榜" seed={p.id} onOpen={() => openPlaylist(p)} />)}</View>
+              </Section> : null}
+              {news.data.length || news.loading ? <Section title="新歌速递">
+                {news.data.length ? <View dataSet={nm('song-entry-list')}>{news.data.map(s => <ProductSong key={`${s.source}:${s.songmid}`} song={s} songs={news.data} onPlay={playSong} onMore={nav.songMenu} />)}</View>
+                  : <Empty loading title="正在读取新歌" />}
+              </Section> : null}
+            </View>}
+      </Page>;
+    }
+
     return <Page>
       <View dataSet={nm('prov-hero')}>
         <View dataSet={nm('prov-hero-art')}><BrandIcon name={existing.type as any} size={66} /></View>
@@ -644,6 +792,6 @@ export function ProviderScreen() {
 export function ProvidersScreen() {
   const nav = useNM2Nav(); const list = providers.all();
   return <Page><PageHead title="媒体库连接" sub="管理所有第三方音乐来源" right={<Button primary icon="add" title="添加连接" onPress={() => nav.go('provider')} />} />
-    {list.length ? <Grid variant="two">{list.map(a => <Press key={a.id} name="setting-row" onPress={() => nav.go('provider', { id: a.id, title: a.name })}><View dataSet={nm('settings-icon')}><Icon name="server" size={20} color={GREEN} /></View><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{a.name}</Text><Text dataSet={nm('setting-help')}>{PROVIDER_META[a.type]?.label} · {a.base}</Text></View><Icon name="chevronright" size={15} color="#737373" /></Press>)}</Grid> : <Empty title="还没有媒体库连接" />}
+    {list.length ? <Grid variant="two">{list.map(a => <Press key={a.id} name="setting-row" onPress={() => nav.go('provider', { id: a.id })}><View dataSet={nm('settings-icon')}><Icon name="server" size={20} color={GREEN} /></View><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{a.name}</Text><Text dataSet={nm('setting-help')}>{PROVIDER_META[a.type]?.label} · {a.base}</Text></View><Icon name="chevronright" size={15} color="#737373" /></Press>)}</Grid> : <Empty title="还没有媒体库连接" />}
   </Page>;
 }

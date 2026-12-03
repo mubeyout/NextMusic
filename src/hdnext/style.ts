@@ -180,14 +180,23 @@ export const NM2_CSS = String.raw`
 [data-nm2="hot-index"]{width:23px;color:#ab98df;font-size:14px;font-weight:750}
 [data-nm2="artist-card"]{align-items:center;text-align:center;cursor:pointer;min-width:0}
 [data-nm2="artist-art"]{width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--nm2-elev)}
-[data-nm2="media-entry"]{width:100%;height:160px;min-height:160px;padding:23px;border-radius:15px;background:transparent;border:1px solid var(--nm2-hover);display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;overflow:hidden;transition:background .16s,border-color .16s}
-[data-nm2="media-entry"]:hover{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.16)}
+[data-nm2="library-sub"]{margin:6px 0 0;color:var(--nm2-text2);font-size:15px;line-height:21px}
+[data-nm2="media-entry"]{position:relative;width:100%;height:150px;min-height:150px;padding:22px;border-radius:12px;border:0;background:#21362a;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;overflow:hidden;isolation:isolate}
+[data-nm2="media-entry"][data-variant="cloud"]{background:linear-gradient(120deg,#24354b,#202635)}
+[data-nm2="media-entry"][data-variant="local"]{background:linear-gradient(120deg,#213b2d,#202b25)}
+[data-nm2="media-entry"]:hover{filter:brightness(1.06)}
 [data-nm2="media-entry"] [data-nm2="quick-top"]{display:none}
 [data-nm2="media-entry"] [data-nm2="eyebrow"]{display:none}
-[data-nm2="media-entry-copy"]{display:flex;flex-direction:column;justify-content:center;min-width:0}
-[data-nm2="media-entry-kicker"]{margin-top:4px;color:var(--nm2-text3);font-size:12px;line-height:19px}
-[data-nm2="media-entry-title"]{margin:9px 0;color:var(--nm2-text);font-size:26px;font-weight:600;line-height:30px;letter-spacing:-.7px}
-[data-nm2="media-entry-sub"]{color:var(--nm2-text2);font-size:14px;line-height:21px}
+[data-nm2="media-entry-copy"]{display:flex;flex-direction:column;justify-content:center;min-width:0;max-width:68%;position:relative;z-index:2;gap:10px}
+[data-nm2="media-entry-kicker"]{margin:0;color:#ffffffa6;font-size:10px;line-height:1.4;letter-spacing:.7px}
+[data-nm2="media-entry-title"]{margin:0;color:#fff;font-size:27px;font-weight:700;line-height:1.1;letter-spacing:-.8px}
+[data-nm2="media-entry-sub"]{margin:0;color:#ffffffad;font-size:11px;line-height:1.5}
+[data-nm2="media-entry-icon"]{position:absolute;right:26px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;z-index:1}
+[data-nm2="lib-art-stack"]{position:absolute;right:25px;top:28px;width:126px;height:100px;z-index:0;pointer-events:none}
+[data-nm2="lib-art"]{position:absolute;right:0;top:0;width:88px;height:88px;border-radius:7px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.33)}
+[data-nm2="lib-art"][data-variant="s0"]{transform:rotate(11deg)}
+[data-nm2="lib-art"][data-variant="s1"]{right:27px;top:3px;transform:rotate(-9deg)}
+[data-nm2="lib-art"][data-variant="s2"]{right:48px;top:9px;transform:rotate(-23deg);opacity:.5}
 [data-nm2="section-actions"]{display:flex;flex-direction:row;align-items:center;gap:12px;margin-left:auto}
 [data-nm2="lib-manage"]{display:flex;flex-direction:row;align-items:center;gap:2px;height:34px;padding:0 8px;border-radius:8px;cursor:pointer}
 [data-nm2="lib-manage-text"]{color:var(--nm2-text2);font-size:13px}
@@ -203,8 +212,8 @@ export const NM2_CSS = String.raw`
 [data-nm2="library-offline-copy"]{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 [data-nm2="library-offline-title"]{color:var(--nm2-text);font-size:15px;font-weight:550}
 [data-nm2="library-offline-sub"]{color:var(--nm2-text3);font-size:12px}
-[data-theme="light"] [data-nm2="media-entry"],[data-theme="light"] [data-nm2="library-offline"]{border-color:rgba(20,25,30,.10)}
-[data-theme="light"] [data-nm2="media-entry"]:hover,[data-theme="light"] [data-nm2="library-offline"]:hover{background:rgba(20,25,30,.03);border-color:rgba(20,25,30,.18)}
+[data-theme="light"] [data-nm2="library-offline"]{border-color:rgba(20,25,30,.10)}
+[data-theme="light"] [data-nm2="library-offline"]:hover{background:rgba(20,25,30,.03);border-color:rgba(20,25,30,.18)}
 [data-theme="light"] [data-nm2="library-empty"]{background:#fff;border-color:rgba(20,25,30,.08)}
 [data-nm2="quick-card"]{min-height:100px;padding:22px;border:1px solid var(--nm2-border);border-radius:15px;background:var(--nm2-surface);display:flex;flex-direction:row;align-items:center;gap:16px;cursor:pointer;text-align:left;transition:background .15s}
 [data-nm2="quick-card"]:hover{background:var(--nm2-elev)}
@@ -632,7 +641,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-nm2="conn-card"]{flex:1 1 420px;min-width:320px;border:1px solid var(--nm2-hover);border-radius:16px;background:var(--nm2-surface);overflow:hidden;transition:background .16s ease,border-color .16s ease}
 [data-nm2="conn-card"]:hover{background:rgba(255,255,255,.025);border-color:rgba(255,255,255,.16)}
 [data-nm2="conn-main"]{display:flex;flex-direction:row;align-items:center;gap:14px;padding:18px 18px 15px;cursor:pointer}
-[data-nm2="conn-brand"]{width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:var(--nm2-elev);display:flex;align-items:center;justify-content:center}
+[data-nm2="conn-brand"]{width:49px;height:49px;flex:0 0 49px;border-radius:10px;background:var(--nm2-elev);display:flex;align-items:center;justify-content:center;padding:8px}
 [data-nm2="conn-copy"]{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 [data-nm2="conn-kicker"]{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--nm2-text3)}
 [data-nm2="conn-name"]{font-size:16px;font-weight:600;letter-spacing:-.2px;color:var(--nm2-text)}
@@ -691,6 +700,53 @@ input:focus-visible,textarea:focus-visible{outline:none}
 
 [data-nm2="prov-tabs"] [data-nm2="pill"]{height:42px;padding:0 20px}
 [data-nm2="prov-tabs"] [data-nm2="pill-text"]{font-size:14px;font-weight:600}
+
+/* 听风 discovery：复刻 Web source-page-heading / product-wall / song-entry */
+[data-nm2="source-head"]{display:flex;flex-direction:row;align-items:center;gap:15px;min-width:0;margin:2px 0 24px;padding:0;background:none;border:0}
+[data-nm2="source-logo"]{width:48px;height:48px;flex:0 0 48px;display:flex;align-items:center;justify-content:center}
+[data-nm2="source-title"]{min-width:0;flex:1;display:flex;flex-direction:column}
+[data-nm2="source-small"]{font-size:10px;line-height:1.4;color:var(--nm2-text3);margin-bottom:5px}
+[data-nm2="source-name"]{font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.8px;color:var(--nm2-text)}
+[data-nm2="source-host"]{font-size:10px;line-height:1.5;color:var(--nm2-text3);margin-top:7px}
+[data-nm2="source-switch-wrap"]{position:relative;flex:none;max-width:190px}
+[data-nm2="source-switch"]{display:flex;flex-direction:row;align-items:center;gap:7px;height:35px;max-width:190px;padding:0 9px;border:1px solid var(--nm2-border);border-radius:6px;cursor:pointer;background:transparent}
+[data-nm2="source-switch-text"]{font-size:11px;color:var(--nm2-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+[data-nm2="source-switch-caret"]{font-size:9px;color:var(--nm2-text3);flex:none}
+[data-nm2="source-switch-menu"]{position:absolute;top:39px;right:0;z-index:40;min-width:180px;padding:5px;border:1px solid var(--nm2-border);border-radius:10px;background:var(--nm2-elev);box-shadow:0 14px 40px rgba(0,0,0,.35)}
+[data-nm2="source-switch-item"]{padding:9px 10px;border-radius:7px;cursor:pointer}
+[data-nm2="source-switch-item"]:hover{background:var(--nm2-hover)}
+[data-nm2="source-switch-item-text"]{font-size:12px;color:var(--nm2-text)}
+[data-nm2="source-switch-empty"]{display:block;padding:9px 10px;font-size:12px;color:var(--nm2-text3)}
+[data-nm2="source-actions"]{display:flex;flex-direction:row;align-items:center;gap:7px;flex:none}
+[data-nm2="source-actions"] [data-nm2="btn"]{min-height:37px;padding:0 16px;border-radius:20px}
+[data-nm2="source-actions"] [data-nm2="btn-text"]{font-size:12px}
+[data-nm2="source-actions"] [data-nm2="btn"] svg{width:15px;height:15px}
+[data-nm2="source-actions"] [data-nm2="icon-btn"]{width:35px;height:35px;flex:0 0 35px;background:none}
+[data-nm2="source-search"]{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:43px;padding:0 13px;margin:0 0 20px;border:1px solid var(--nm2-border);border-radius:9px;background:var(--nm2-surface)}
+[data-nm2="source-search"]:focus-within{border-color:rgba(30,215,96,.5)}
+[data-nm2="source-search-hint"]{font-size:12px;color:var(--nm2-text3)}
+[data-nm2="product-wall"]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}
+[data-nm2="product-card"]{min-width:0;cursor:pointer;display:flex;flex-direction:column}
+[data-nm2="product-cover"]{width:100%;aspect-ratio:1.3;border-radius:12px;overflow:hidden;background:var(--nm2-elev);transition:transform .18s ease}
+[data-nm2="product-card"]:hover [data-nm2="product-cover"]{transform:translateY(-2px)}
+[data-nm2="product-name"]{margin-top:12px;font-size:17px;line-height:22px;font-weight:550;color:var(--nm2-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-nm2="product-sub"]{margin-top:5px;font-size:13px;line-height:17px;color:var(--nm2-text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-nm2="provider-discovery"] [data-nm2="section-head"]{margin:25px 0 16px}
+[data-nm2="provider-discovery"] [data-nm2="section-title"]{font-size:23px;line-height:29px;font-weight:650}
+[data-nm2="provider-discovery"]{padding-bottom:96px}
+[data-nm2="song-entry-list"]{display:flex;flex-direction:column;gap:2px}
+[data-nm2="song-entry"]{display:flex;flex-direction:row;align-items:center;gap:4px;border-radius:12px;border:1px solid transparent;min-width:0}
+[data-nm2="song-entry-main"]{display:flex;flex-direction:row;align-items:center;gap:16px;flex:1;min-width:0;min-height:82px;padding:10px 15px;border-radius:12px;cursor:pointer}
+[data-nm2="song-entry-main"]:hover{background:rgba(255,255,255,.045)}
+[data-nm2="song-entry-cover"]{width:54px;height:54px;flex:0 0 54px;border-radius:7px;overflow:hidden;background:var(--nm2-elev)}
+[data-nm2="song-entry-copy"]{flex:1;min-width:0;display:flex;flex-direction:column}
+[data-nm2="song-entry-name"]{font-size:18px;line-height:24px;font-weight:550;color:var(--nm2-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-nm2="song-entry-sub"]{margin-top:5px;font-size:13px;line-height:18px;color:var(--nm2-text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-nm2="song-entry-time"]{font-size:13px;color:var(--nm2-text3);margin-right:10px;font-variant-numeric:tabular-nums}
+[data-nm2="song-entry"] [data-nm2="icon-btn"]{width:44px;height:52px;flex:0 0 44px;background:none}
+[data-theme="light"] [data-nm2="source-switch-menu"]{background:#fff;box-shadow:0 14px 40px rgba(20,25,30,.16)}
+[data-theme="light"] [data-nm2="product-cover"]{background:#e7eaee}
+@media (max-width:1180px){[data-nm2="product-wall"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
 `;
 
 export function mountNM2Styles() {
