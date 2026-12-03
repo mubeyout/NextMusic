@@ -196,9 +196,11 @@ export function BoardsScreen() {
       const [ta, tb] = BOARD_TONES[i % BOARD_TONES.length];
       return <Press key={b.id || b.bangid} name="board-card" onPress={() => nav.go('playlist', { title: b.name, boardId: b.bangid, source: src, meta: '实时榜单' })}>
         <View dataSet={nm('board-card-art')} style={{ background: `linear-gradient(125deg, ${ta}, ${tb})` }}>
-          <View style={{ flex: 1, minWidth: 0 }}><Text dataSet={nm('board-source')}>{SOURCES.find(s => s.key === src)?.label}</Text><Text dataSet={nm('board-name')} numberOfLines={2}>{b.name}</Text></View>
-          <Icon name="ranking" size={30} color="#ffffff99" />
+          <Text dataSet={nm('board-source')}>{SOURCES.find(s => s.key === src)?.label}</Text>
+          <Text dataSet={nm('board-name')} numberOfLines={2}>{b.name}</Text>
+          <View dataSet={nm('board-art-icon')}><Icon name="ranking" size={110} color="#ffffff" /></View>
         </View>
+        <View dataSet={nm('board-foot')}><Text>查看榜单</Text><Icon name="chevronright" size={14} color="var(--nm2-text2)" /></View>
       </Press>;
     })}</Grid> : <Empty loading={boards.loading} title="榜单加载中" sub={boards.error} action={boards.error ? <Button title="重试" onPress={boards.reload} /> : undefined} />}
   </Page>;
