@@ -437,11 +437,20 @@ export function DownloadsScreen() {
     </Section>
 
     <Section panel title="下载偏好">
-      <SettingRow label="下载音质" value={QUALITY_LABEL[s.downloadQuality]} />
+      <SettingRow label="下载音质" help="单曲下载与批量离线使用的音质上限。" />
       <View dataSet={nm('pills')}>{(['128k', '320k', 'flac'] as Quality[]).map(q => <Press key={q} name="pill" active={s.downloadQuality === q} onPress={() => settings.set('downloadQuality', q)}><Text dataSet={nm('pill-text')}>{QUALITY_LABEL[q]}</Text></Press>)}</View>
-      <SettingRow label="同时下载数" help="并行下载的任务数量（1–5 项）" value={`${s.maxConcurrent} 项`} />
+      <SettingRow label="同时下载数" help="并行下载的任务数量（1–5 项）" />
       <View dataSet={nm('pills')}>{[1, 2, 3, 4, 5].map(n => <Press key={n} name="pill" active={s.maxConcurrent === n} onPress={() => settings.set('maxConcurrent', n)}><Text dataSet={nm('pill-text')}>{`${n} 项`}</Text></Press>)}</View>
-      <SettingRow label="本机保存位置" help="桌面端下载文件保存到本机下载目录。" value={s.downloadDir === 'custom' ? '自选目录' : '系统音乐目录'} />
+      <SettingRow label="本机保存位置" help={s.downloadDir === 'custom' && s.downloadTreeUri ? `当前：${s.downloadTreeUri}` : '默认保存到系统音乐目录 ~/Music/NextMusic。'} value={s.downloadDir === 'custom' ? '自选目录' : '系统音乐目录'} />
+      <View dataSet={nm('detail-actions')}>
+        <Button title="更改保存位置" onPress={async () => {
+          const pick = (globalThis as unknown as { nmDesktop?: { pickDir?: () => Promise<string | null> } }).nmDesktop?.pickDir;
+          if (!pick) { nav.notify('当前平台请使用系统下载目录'); return; }
+          const p = await pick();
+          if (p) { settings.set('downloadTreeUri', p); settings.set('downloadDir', 'custom'); nav.notify('已切换保存位置'); }
+        }} />
+        {s.downloadDir === 'custom' ? <Button title="恢复默认位置" onPress={() => { settings.set('downloadDir', 'public'); nav.notify('已恢复默认位置'); }} /> : null}
+      </View>
     </Section>
 
     <Section panel title="下载任务" actions={<Pills items={[{ key: 'done', label: '已完成' }, { key: 'active', label: '下载中' }, { key: 'failed', label: '失败记录' }]} value={tab} onChange={v => setTab(v as 'done' | 'active' | 'failed')} />}>
@@ -452,7 +461,7 @@ export function DownloadsScreen() {
           : (fails.length
             ? <>{fails.map(f => <SettingRow key={f.key} label={f.name} help={f.err} value={new Date(f.at).toLocaleString()} />)}<View dataSet={nm('detail-actions')}><Button title="重试可恢复任务" onPress={() => { const r = retryFails(); nav.notify(`已重新加入 ${r.retried} 个任务`); }} /><Button danger title="清空失败记录" onPress={() => { clearFails(); setTick(t => t + 1); }} /></View></>
             : <Empty title="没有失败记录" sub="下载失败的任务会在这里列出" />)}
-      <View dataSet={nm('detail-actions')}><Button danger title="清空全部下载记录" onPress={() => { downloads.clearAll(); setTick(t => t + 1); nav.notify('下载记录已清空'); }} /></View>
+      {recs.length || fails.length ? <View dataSet={nm('detail-actions')}><Button danger title="清空全部下载记录" onPress={() => { downloads.clearAll(); setTick(t => t + 1); nav.notify('下载记录已清空'); }} /></View> : null}
     </Section>
   </Page>;
 }
@@ -521,15 +530,6 @@ export function FxScreen() {
       <Pills items={SOUND_MODES.map(m => ({ key: m.id, label: m.name }))} value={currentSoundMode()} onChange={v => applySoundMode(v as any)} />
     </Section>
 
-    <Section panel title="均衡器 · 10 段 / ±12 dB"
-      actions={<>
-        <Press name="text-btn" onPress={() => { resetEQ(); nav.notify('已归零'); }}><Text dataSet={nm('text-btn-text')}>归零</Text></Press>
-        <Button title="+ 存为预设" onPress={() => { const n = saveNewPreset(`自定义 ${fx.customPresets.length + 1}`); nav.notify(n ? `已存为预设：${n}` : '预设保存失败'); }} />
-      </>}>
-      <View dataSet={nm('pills')}>{FX_DEFAULT_PRESETS.map(p => <Press key={p.name} name="pill" active={fx.activePresetName === p.name} onPress={() => applyFxPreset(p.name)}><Text dataSet={nm('pill-text')}>{p.name}</Text></Press>)}</View>
-      <View dataSet={nm('fx-eq')}>{fx.settings.eq.map((v, i) => <FxBand key={i} index={i} value={v} onChange={val => setEQ(i, val)} />)}</View>
-    </Section>
-
     <View dataSet={nm('fx-adv')}>
       <Press name="fx-adv-head" onPress={() => setOpenAdv(o => !o)}>
         <View dataSet={nm('fx-adv-copy')}>
@@ -543,7 +543,7 @@ export function FxScreen() {
         <View dataSet={nm('fx-sub')}>
           <Text dataSet={nm('fx-sub-title')}>空间与混响</Text>
           <Text dataSet={nm('fx-sub-note')}>选择环境后，再调整原声与混响比例。</Text>
-          <Pills items={FX_REVERB_OPTIONS.map(r => ({ key: r.id, label: r.name }))} value={reverb.id} onChange={v => setReverb(v)} />
+          <Pills scroll items={FX_REVERB_OPTIONS.map(r => ({ key: r.id, label: r.name }))} value={reverb.id} onChange={v => setReverb(v)} />
           <NumRow label="原声增益" help="干声比例" display={`${reverb.mainGain.toFixed(1)}×`}
             onMinus={() => setReverbGain('main', step(reverb.mainGain, -.1, 0, 3))} onPlus={() => setReverbGain('main', step(reverb.mainGain, .1, 0, 3))} />
           <NumRow label="混响增益" help="湿声比例" display={`${reverb.sendGain.toFixed(1)}×`}
@@ -582,11 +582,21 @@ export function FxScreen() {
         <View dataSet={nm('fx-sub')}>
           <Text dataSet={nm('fx-sub-title')}>耳机校正</Text>
           <Text dataSet={nm('fx-sub-note')}>选择实际佩戴的耳机型号，应用内置测量校正。</Text>
-          <Pills items={[{ key: '', label: '关闭' }, ...AUTOEQ_MODELS.map(m => ({ key: m, label: m }))]} value={viper.autoeqName} onChange={v => setViper({ autoeqName: v, autoeqOn: !!v })} />
+          <Pills scroll items={[{ key: '', label: '关闭' }, ...AUTOEQ_MODELS.map(m => ({ key: m, label: m }))]} value={viper.autoeqName} onChange={v => setViper({ autoeqName: v, autoeqOn: !!v })} />
           <SettingRow label="启用耳机校正" help="需先选择耳机型号" toggle={viper.autoeqOn} onToggle={v => { if (v && !viper.autoeqName) { nav.notify('请先选择耳机型号'); return; } setViper({ autoeqOn: v }); }} />
         </View>
       </View> : null}
     </View>
+
+    <Section panel title="均衡器 · 10 段 / ±12 dB"
+      actions={<>
+        <Press name="text-btn" onPress={() => { resetEQ(); nav.notify('已归零'); }}><Text dataSet={nm('text-btn-text')}>归零</Text></Press>
+        <Button title="+ 存为预设" onPress={() => { const n = saveNewPreset(`自定义 ${fx.customPresets.length + 1}`); nav.notify(n ? `已存为预设：${n}` : '预设保存失败'); }} />
+      </>}>
+      <View dataSet={nm('pills')}>{FX_DEFAULT_PRESETS.map(p => <Press key={p.name} name="pill" active={fx.activePresetName === p.name} onPress={() => applyFxPreset(p.name)}><Text dataSet={nm('pill-text')}>{p.name}</Text></Press>)}</View>
+      <View dataSet={nm('fx-eq')}>{fx.settings.eq.map((v, i) => <FxBand key={i} index={i} value={v} onChange={val => setEQ(i, val)} />)}</View>
+    </Section>
+
   </Page>;
 }
 
@@ -713,12 +723,12 @@ export function LicenseScreen() {
     </Section>
 
     <Section panel title="功能权益">
-      <View dataSet={nm('benefit-grid')}>
-        <View dataSet={nm('benefit-card')}>
+      <View dataSet={nm('benefit-grid')} style={{ flexDirection: 'row', gap: 14 }}>
+        <View dataSet={nm('benefit-card')} style={{ flexGrow: 1, flexBasis: 360 }}>
           <Text dataSet={nm('benefit-title')}>免费基础</Text>
           <View dataSet={nm('chip-wrap')}>{FREE_BENEFITS.map(b => <View key={b} dataSet={nm('chip')}><Text dataSet={nm('chip-text')}>{b}</Text></View>)}</View>
         </View>
-        <View dataSet={nm('benefit-card')}>
+        <View dataSet={nm('benefit-card')} style={{ flexGrow: 1, flexBasis: 360 }}>
           <View dataSet={nm('fx-adv-titlerow')}>
             <Text dataSet={nm('benefit-title')}>Pro 解锁</Text>
             <View dataSet={nm('pro-badge')}><Text dataSet={nm('pro-badge-text')}>PRO</Text></View>
@@ -729,8 +739,8 @@ export function LicenseScreen() {
     </Section>
 
     <Section panel title="套餐对比">
-      <View dataSet={nm('plan-grid')}>
-        {PLANS.map(p => <View key={p.key} dataSet={nm('plan-card')} style={p.primary ? { borderColor: 'rgba(30,215,96,.45)' } : undefined}>
+      <View dataSet={nm('plan-grid')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+        {PLANS.map(p => <View key={p.key} dataSet={nm('plan-card')} style={[{ flexGrow: 1, flexBasis: 220, minWidth: 220 }, p.primary ? { borderColor: 'rgba(30,215,96,.45)' } : null]}>
           <Text dataSet={nm('plan-name')}>{p.name}</Text>
           <View dataSet={nm('plan-price-row')}><Text dataSet={nm('plan-price')}>{p.price}</Text>{p.unit ? <Text dataSet={nm('plan-price-unit')}>{p.unit}</Text> : null}</View>
           <View dataSet={nm('plan-plat')}>{p.plats.map(x => <View key={x} dataSet={nm('plan-plat-item')}><Text dataSet={nm('plan-plat-text')}>{x}</Text></View>)}</View>
@@ -738,7 +748,7 @@ export function LicenseScreen() {
           {p.link ? <Button primary={p.primary} title="选购" onPress={() => buy(p.link)} /> : <Button title="当前版本" onPress={() => nav.notify('免费版可直接使用')} />}
         </View>)}
       </View>
-      <Text dataSet={nm('member-foot')}>选购跳转爱发电下单；授权码登录后可在「我的会员」中激活，在线自动发码对接中。</Text>
+      <Text dataSet={nm('member-foot')} style={{ marginTop: 14 }}>选购跳转爱发电下单；授权码登录后可在「我的会员」中激活，在线自动发码对接中。</Text>
     </Section>
 
     <Section panel title="激活码">

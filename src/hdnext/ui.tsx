@@ -93,11 +93,11 @@ export function Section({ title, note, more, onMore, panel, actions, children }:
   </View>;
 }
 
-export function Pills({ items, value, onChange }: { items: readonly (string | { key: string; label: string })[]; value: string; onChange: (key: string) => void }) {
-  return <View dataSet={nm('pills')}>{items.map(item => {
+export function Pills({ items, value, onChange, scroll }: { items: readonly (string | { key: string; label: string })[]; value: string; onChange: (key: string) => void; scroll?: boolean }) {
+  return <View dataSet={nm('pills')} style={scroll ? { flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: 4 } : undefined}>{items.map(item => {
     const key = typeof item === 'string' ? item : item.key;
     const label = typeof item === 'string' ? item : item.label;
-    return <Press key={key} name="pill" active={value === key} onPress={() => onChange(key)} label={label}>
+    return <Press key={key} name="pill" active={value === key} onPress={() => onChange(key)} label={label} style={scroll ? { flexShrink: 0 } : undefined}>
       <Text dataSet={nm('pill-text')}>{label}</Text>
     </Press>;
   })}</View>;
