@@ -64,8 +64,10 @@ export function Press({ children, onPress, onLongPress, name, variant, active, d
 
 export function Page({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
   const body = <View dataSet={nm('page')} style={styles.page}>{children}</View>;
+  const ref = React.useRef<ScrollView>(null);
+  useEffect(() => { const t = setTimeout(() => ref.current?.scrollTo({ y: 0, animated: false }), 0); return () => clearTimeout(t); }, []);
   if (!scroll) return <View style={styles.fill}>{body}</View>;
-  return <ScrollView style={styles.fill} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>;
+  return <ScrollView ref={ref} style={styles.fill} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>;
 }
 
 export function PageHead({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {

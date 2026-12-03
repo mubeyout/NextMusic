@@ -348,6 +348,20 @@ export function SearchScreen() {
   </Page>;
 }
 
+function PlaylistTile({ name, sub, cover, favorite, seed, onOpen }: { name: string; sub: string; cover?: string; favorite?: boolean; seed?: string; onOpen: () => void }) {
+  const { tintStyle } = useCoverTint(favorite ? null : cover);
+  return <Press name="playlist-tile" onPress={onOpen} label={name} style={tintStyle}>
+    <View dataSet={nm('playlist-tile-cover')}>
+      {favorite ? <View dataSet={nm('playlist-tile-heart')}><Icon name="heart" size={96} color="#ff5a76" /></View>
+        : <Art uri={cover} seed={seed || name} />}
+    </View>
+    <View dataSet={nm('playlist-tile-foot')}>
+      <Text dataSet={nm('playlist-tile-name')} numberOfLines={1}>{name}</Text>
+      <Text dataSet={nm('playlist-tile-sub')} numberOfLines={1}>{sub}</Text>
+    </View>
+  </Press>;
+}
+
 export function MyMusicScreen() {
   const nav = useNM2Nav(); const { playSong, current } = usePlayer(); const user = useUserMusic();
   const [tab, setTab] = useState('歌单');
@@ -355,16 +369,30 @@ export function MyMusicScreen() {
   const artists = useMemo(() => [...new Set(allSongs.map(s => s.singer).filter(Boolean))].slice(0, 30), [user.tick]);
   const albums = useMemo(() => { const m = new Map<string, SongItem>(); allSongs.forEach(s => { if (s.albumName && !m.has(s.albumName)) m.set(s.albumName, s); }); return [...m.values()].slice(0, 30); }, [user.tick]);
   const quick = [
-    { title: '最近播放', sub: `${user.recents.length} 首`, icon: 'history', to: 'recent' },
-    { title: '本地音乐', sub: '浏览器导入的本地音频', icon: 'devices', to: 'device' },
-    { title: '媒体库', sub: '公共 · 云 · 本机与第三方', icon: 'library', to: 'library' },
+    { title: '最近播放', sub: `${user.recents.length} 首`, icon: 'history' as const, to: 'recent', tone: 'recent' },
+    { title: '本地音乐', sub: '浏览器导入的本地音频', icon: 'download' as const, to: 'device', tone: 'local' },
+    { title: '媒体库', sub: '公共 · 云 · 本机与第三方', icon: 'wave' as const, to: 'library', tone: 'media' },
   ];
-  return <Page><PageHead title="我的音乐" right={<Button icon="add" title="导入歌单" onPress={() => nav.go('import')} />} />
-    <Pills items={['歌单', '歌手', '专辑']} value={tab} onChange={setTab} />
-    {tab === '歌单' ? <><Grid variant="two">{quick.map(q => <Press key={q.title} name="quick-card" onPress={() => nav.go(q.to)}><View dataSet={nm('quick-top')}><Icon name={q.icon} size={26} color={GREEN} /></View><View><Text dataSet={nm('quick-title')}>{q.title}</Text><Text dataSet={nm('quick-sub')}>{q.sub}</Text></View></Press>)}</Grid>
-      <Section title="我的歌单" note={`${user.playlists.length + 1} 张`}><Grid><Press name="quick-card" onPress={() => nav.go('favorites')}><View dataSet={nm('quick-top')}><Icon name="heart" size={26} color="#ff5a76" /></View><View><Text dataSet={nm('quick-title')}>我喜欢的</Text><Text dataSet={nm('quick-sub')}>{user.favorites.length} 首 · 收藏</Text></View></Press>{user.playlists.map(pl => <CoverCard key={pl.key} item={pl} sub={`${pl.total} 首`} onOpen={() => nav.go('playlist', { title: pl.name, songs: pl.songs, localId: pl.localId, cover: pl.img })} />)}</Grid></Section></>
-      : tab === '歌手' ? <Grid variant="six">{artists.map(n => <Press key={n} name="artist-card" onPress={() => nav.go('search', { q: n, mode: 'singer' })}><View dataSet={nm('artist-art')}><Art uri={allSongs.find(s => s.singer === n)?.img} icon="artist" round /></View><Text dataSet={nm('card-title')}>{n}</Text></Press>)}</Grid>
-        : <Grid>{albums.map(s => <CoverCard key={s.albumName} item={{ id: s.albumId || s.albumName, name: s.albumName!, img: s.img, author: s.singer }} onOpen={() => nav.go('album', { id: s.albumId || s.albumName, name: s.albumName, img: s.img, singer: s.singer, source: s.source })} />)}</Grid>}
+  return <Page><Pills items={['歌单', '歌手', '专辑']} value={tab} onChange={setTab} />
+    {tab === '歌单' ? <>
+      <View dataSet={nm('mymusic-quick')}>{quick.map(q => <Press key={q.title} name="quick-card" variant={q.tone} onPress={() => nav.go(q.to)}>
+        <View dataSet={nm('quick-top')}><Icon name={q.icon} size={24} color={GREEN} /></View>
+        <View dataSet={nm('quick-copy')}><Text dataSet={nm('quick-title')}>{q.title}</Text><Text dataSet={nm('quick-sub')}>{q.sub}</Text></View>
+      </Press>)}</View>
+      <View dataSet={nm('mymusic-section')}>
+        <View dataSet={nm('mymusic-head')}>
+          <Text dataSet={nm('mymusic-title')}>我的歌单</Text>
+          <Text dataSet={nm('mymusic-count')}>{user.playlists.length} 个</Text>
+          <Press name="mymusic-import" onPress={() => nav.go('import')}><Icon name="add" size={14} color="#b3b3b3" /><Text dataSet={nm('mymusic-import-text')}>导入歌单</Text></Press>
+        </View>
+        <View dataSet={nm('playlist-grid')}>
+          <PlaylistTile name="我喜欢的" sub={`${user.favorites.length} 首 · 收藏`} favorite onOpen={() => nav.go('favorites')} />
+          {user.playlists.map(pl => <PlaylistTile key={pl.key} name={pl.name} sub={`${pl.total} 首 · 同步歌单`} cover={pl.img} seed={pl.key} onOpen={() => nav.go('playlist', { title: pl.name, songs: pl.songs, localId: pl.localId, cover: pl.img })} />)}
+        </View>
+      </View>
+    </> : tab === '歌手' ? <Grid variant="six">{artists.map(n => <Press key={n} name="artist-card" onPress={() => nav.go('search', { q: n, mode: 'singer' })}><View dataSet={nm('artist-art')}><Art uri={allSongs.find(s => s.singer === n)?.img} icon="artist" round /></View><Text dataSet={nm('card-title')}>{n}</Text></Press>)}</Grid>
+      : <Grid>{albums.map(s => <CoverCard key={s.albumName} item={{ id: s.albumId || s.albumName, name: s.albumName!, img: s.img, author: s.singer }} onOpen={() => nav.go('album', { id: s.albumId || s.albumName, name: s.albumName, img: s.img, singer: s.singer, source: s.source })} />)}</Grid>}
+    <View style={{ height: 96 }} />
   </Page>;
 }
 
@@ -397,9 +425,8 @@ export function LibraryScreen() {
   const pubCount = stats.data.pub?.songs || 0;
   const pubCovers = (stats.data.pubHome?.recent || []).slice(0, 3).map(s => toSongItem(s, 'public').img).filter(Boolean) as string[];
   const cloudCovers = (stats.data.cloudHome?.recent || []).slice(0, 3).map(s => toSongItem(s).img).filter(Boolean) as string[];
-  return <Page><Text dataSet={nm('library-sub')}>让每一处收藏，都能在这里听见</Text>
-    <Section title="曲库"><Grid variant="three">
-      <MediaEntry title="公共曲库" kicker="服务器公开的音乐内容" sub={`${pubCount} 首公共曲目`} covers={pubCovers} tone="public" onPress={() => nav.go('public')} />
+  return <Page><Section title="曲库"><Grid variant="three">
+      <MediaEntry title="公共曲库" kicker={`${pubCount} 首公共曲目`} sub={`${pubCount} 首公共曲目`} covers={pubCovers} tone="public" onPress={() => nav.go('public')} />
       <MediaEntry title={token ? '云曲库' : '登录后使用云曲库'} kicker="服务器个人音乐空间 · 缓存与下载" sub={token ? `${stats.data.cloud?.songs || 0} 首 · 服务器` : '登录服务器账号后开启'} covers={cloudCovers} tone="cloud" onPress={() => nav.go(token ? 'cloud' : 'login')} />
       <MediaEntry title="本机音乐" kicker="浏览器导入 · 不上传服务器" sub="导入音频后离线可播" tone="local" onPress={() => nav.go('device')} />
     </Grid></Section>
@@ -413,11 +440,9 @@ export function LibraryScreen() {
           <Press name="conn-main" onPress={() => nav.go('provider', { id: a.id })}>
             <View dataSet={nm('conn-brand')}><BrandIcon name={a.type as any} size={30} /></View>
             <View dataSet={nm('conn-copy')}>
-              <Text dataSet={nm('conn-kicker')}>{PROVIDER_META[a.type]?.label || a.type}</Text>
               <Text dataSet={nm('conn-name')}>{a.name}</Text>
               <Text dataSet={nm('conn-host')}>{host || '地址未填写'}</Text>
             </View>
-            <Icon name="chevronright" size={15} color="#737373" />
           </Press>
           <View dataSet={nm('conn-foot')}>
             <Text dataSet={nm('conn-stat')}>{connStats[a.id] ? `${connStats[a.id].albums} 张专辑 · ${connStats[a.id].songs} 首歌曲` : '已保存 · 尚未读取内容'}</Text>
@@ -437,6 +462,12 @@ export function LibraryScreen() {
           <Press name="lib-add" onPress={() => nav.go('provider')}><Text dataSet={nm('lib-add-text')}>添加连接</Text></Press>
         </View>}
     </Section>
+    <Press name="library-offline" onPress={() => nav.go('downloads')}>
+      <Icon name="download" size={22} color="#b3b3b3" />
+      <View dataSet={nm('library-offline-copy')}><Text dataSet={nm('library-offline-title')}>下载与缓存</Text><Text dataSet={nm('library-offline-sub')}>查看下载中、已完成的音乐</Text></View>
+      <Icon name="chevronright" size={16} color="#737373" />
+    </Press>
+    <View style={{ height: 96 }} />
   </Page>;
 }
 function MediaEntry({ title, kicker, sub, wave, covers, tone, onPress }: { title: string; kicker: string; sub: string; wave?: boolean; covers?: string[]; tone: 'public' | 'cloud' | 'local'; onPress: () => void }) {
@@ -446,7 +477,7 @@ function MediaEntry({ title, kicker, sub, wave, covers, tone, onPress }: { title
       <Text dataSet={nm('media-entry-title')}>{title}</Text>
       <Text dataSet={nm('media-entry-sub')}>{sub}</Text>
     </View>
-    {tone === 'local' ? <View dataSet={nm('media-entry-icon')}><Icon name="library" size={44} color="#ffffff59" /></View>
+    {tone === 'local' ? <View dataSet={nm('media-entry-icon')}><Icon name="wave" size={42} color="#b3b3b3" /></View>
       : covers?.length ? <View dataSet={nm('lib-art-stack')}>{covers.map((u, i) => <View key={`${u}${i}`} dataSet={nm('lib-art', `s${i}`)}><Art uri={u} /></View>)}</View> : null}
   </Press>;
 }
