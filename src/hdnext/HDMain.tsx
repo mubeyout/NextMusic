@@ -93,7 +93,7 @@ export default function HDMain({ navigation }: any) {
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [go, back, modal, song, playerOpen, history.length, player.toggle, player.skipNext, player.skipPrev]);
   const activeRoute = navGroupOf(route.name);
-  const crumb = ROUTE_TITLES[route.name] || `${ROUTE_TITLES[activeRoute] || 'home'} / ${route.params?.title || '详情'}`;
+  const crumb = (route.name === 'provider' && route.params?.title) || ROUTE_TITLES[route.name] || `${ROUTE_TITLES[activeRoute] || 'home'} / ${route.params?.title || '详情'}`;
   const searchTop = () => go('search', { focus: true });
   return <NM2NavContext.Provider value={nav}>
     <View dataSet={{ ...nm('shell'), theme: appearance.light ? 'light' : appearance.pureBlack ? 'black' : 'dark', textSize: appearance.textSize }} style={{ '--nm2-brand': accentHex } as any}>

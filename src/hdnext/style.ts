@@ -626,6 +626,71 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-nm2="fx-sub"] [data-nm2="setting-row"]{min-height:52px;padding:10px 0}
 [data-nm2="fx-sub"] [data-nm2="num-row"]{min-height:52px;padding:10px 0}
 
+
+/* 第三方媒体库：连接卡片（对齐 Web connectionCard） */
+[data-nm2="conn-grid"]{display:flex;flex-direction:row;flex-wrap:wrap;gap:14px}
+[data-nm2="conn-card"]{flex:1 1 420px;min-width:320px;border:1px solid var(--nm2-hover);border-radius:16px;background:var(--nm2-surface);overflow:hidden;transition:background .16s ease,border-color .16s ease}
+[data-nm2="conn-card"]:hover{background:rgba(255,255,255,.025);border-color:rgba(255,255,255,.16)}
+[data-nm2="conn-main"]{display:flex;flex-direction:row;align-items:center;gap:14px;padding:18px 18px 15px;cursor:pointer}
+[data-nm2="conn-brand"]{width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:var(--nm2-elev);display:flex;align-items:center;justify-content:center}
+[data-nm2="conn-copy"]{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+[data-nm2="conn-kicker"]{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--nm2-text3)}
+[data-nm2="conn-name"]{font-size:16px;font-weight:600;letter-spacing:-.2px;color:var(--nm2-text)}
+[data-nm2="conn-host"]{font-size:12px;line-height:18px;color:var(--nm2-text3)}
+[data-nm2="conn-foot"]{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;border-top:1px solid rgba(255,255,255,.055)}
+[data-nm2="conn-stat"]{font-size:12px;color:var(--nm2-text3)}
+[data-nm2="conn-acts"]{display:flex;flex-direction:row;align-items:center;gap:16px}
+[data-nm2="conn-act"]{cursor:pointer}
+[data-nm2="conn-act-text"]{font-size:12px;font-weight:500;color:var(--nm2-text2)}
+[data-nm2="conn-act"]:hover [data-nm2="conn-act-text"]{color:var(--nm2-text)}
+[data-nm2="conn-danger"]{font-size:12px;font-weight:500;color:#ff6b75}
+[data-theme="light"] [data-nm2="conn-card"]{background:#fff;border-color:rgba(20,25,30,.10)}
+[data-theme="light"] [data-nm2="conn-foot"]{border-top-color:rgba(20,25,30,.07)}
+[data-theme="light"] [data-nm2="conn-brand"]{background:#eceff2}
+
+
+/* 第三方媒体库详情：搜索条、目录、路径 */
+[data-nm2="prov-tools"]{display:flex;flex-direction:row;align-items:center;gap:10px}
+[data-nm2="prov-searchbox"]{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;background:var(--nm2-surface);border:1px solid var(--nm2-border);display:flex;flex-direction:row;align-items:center;gap:9px;transition:border-color .16s ease}
+[data-nm2="prov-searchbox"]:focus-within{border-color:rgba(30,215,96,.5)}
+[data-nm2="prov-search"]{height:100%;color:var(--nm2-text);font-size:14px;background:transparent;border:0;outline:none}
+[data-nm2="prov-search"]::placeholder{color:var(--nm2-text3)}
+[data-nm2="prov-path"]{display:flex;flex-direction:row;align-items:center;gap:12px;margin-top:16px;padding:10px 14px;border-radius:12px;background:var(--nm2-surface);border:1px solid var(--nm2-border)}
+[data-nm2="prov-up"]{display:flex;flex-direction:row;align-items:center;gap:4px;cursor:pointer}
+[data-nm2="prov-path-up"]{font-size:13px;color:var(--nm2-text2)}
+[data-nm2="prov-path-text"]{flex:1;min-width:0;text-align:right;font-size:12px;color:var(--nm2-text3)}
+[data-nm2="prov-dirs"]{display:flex;flex-direction:column;border:1px solid var(--nm2-border);border-radius:14px;background:var(--nm2-surface);overflow:hidden}
+[data-nm2="prov-dir"]{display:flex;flex-direction:row;align-items:center;gap:12px;min-height:52px;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer}
+[data-nm2="prov-dir"]:last-child{border-bottom:0}
+[data-nm2="prov-dir"]:hover{background:rgba(255,255,255,.04)}
+[data-nm2="prov-dir-name"]{flex:1;min-width:0;font-size:14px;color:var(--nm2-text)}
+[data-theme="light"] [data-nm2="prov-searchbox"],[data-theme="light"] [data-nm2="prov-path"],[data-theme="light"] [data-nm2="prov-dirs"]{background:#fff;border-color:rgba(20,25,30,.10)}
+[data-theme="light"] [data-nm2="prov-dir"]{border-bottom-color:rgba(20,25,30,.06)}
+
+
+/* 第三方媒体库浏览：Hero、筛选与列表 */
+[data-nm2="prov-hero"]{display:flex;flex-direction:row;align-items:center;gap:24px;padding:22px;border:1px solid var(--nm2-border);border-radius:22px;background:linear-gradient(120deg,rgba(30,215,96,.10),transparent 75%),var(--nm2-surface);margin-bottom:24px;min-width:0}
+[data-nm2="prov-hero-art"]{width:116px;height:116px;flex:0 0 116px;border-radius:20px;background:var(--nm2-elev);display:flex;flex-direction:row;align-items:center;justify-content:center;overflow:hidden}
+[data-nm2="prov-hero-info"]{min-width:0;flex:1;display:flex;flex-direction:column}
+[data-nm2="prov-kicker"]{font-size:11px;line-height:16px;letter-spacing:1.6px;font-weight:650;color:var(--nm2-text2)}
+[data-nm2="prov-title"]{margin:7px 0;font-size:30px;line-height:1.2;font-weight:750;letter-spacing:-.9px;color:var(--nm2-text)}
+[data-nm2="prov-desc"]{font-size:14px;line-height:1.6;color:var(--nm2-text2)}
+[data-nm2="prov-actions"]{display:flex;flex-direction:row;align-items:center;gap:10px;margin-top:12px}
+[data-nm2="prov-tabs"]{margin-top:16px}
+[data-nm2="prov-filter"]{display:flex;flex-direction:row;align-items:center;gap:10px;margin:18px 0 14px}
+[data-nm2="prov-list"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+[data-nm2="prov-list-row"]{display:flex;flex-direction:row;align-items:center;gap:14px;padding:10px;min-width:0;background:var(--nm2-surface);border:1px solid var(--nm2-border);border-radius:14px;cursor:pointer;transition:background .16s ease,border-color .16s ease}
+[data-nm2="prov-list-row"]:hover{background:var(--nm2-hover);border-color:rgba(255,255,255,.10)}
+[data-nm2="prov-list-art"]{width:56px;height:56px;flex:0 0 56px;border-radius:10px;overflow:hidden}
+[data-nm2="prov-list-copy"]{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+[data-nm2="prov-list-name"]{font-size:14px;line-height:19px;font-weight:600;color:var(--nm2-text)}
+[data-nm2="prov-list-sub"]{font-size:12px;line-height:16px;color:var(--nm2-text3)}
+[data-theme="light"] [data-nm2="prov-hero"]{background:linear-gradient(120deg,rgba(30,215,96,.12),transparent 75%),#fff;border-color:rgba(20,25,30,.10)}
+[data-theme="light"] [data-nm2="prov-list-row"]{background:#fff;border-color:rgba(20,25,30,.10)}
+[data-theme="light"] [data-nm2="prov-title"]{color:#14191e}
+
+[data-nm2="prov-tabs"] [data-nm2="pill"]{height:42px;padding:0 20px}
+[data-nm2="prov-tabs"] [data-nm2="pill-text"]{font-size:14px;font-weight:600}
 `;
 
 export function mountNM2Styles() {
