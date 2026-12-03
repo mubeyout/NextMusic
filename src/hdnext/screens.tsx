@@ -439,7 +439,7 @@ export function LibraryScreen() {
     return { pub, cloud, pubSongs, device };
   }, [token, tick], { pub: null, cloud: null, pubSongs: null, device: [] as SongItem[] });
   const pubCount = stats.data.pub?.scan?.songs || 0;
-  const pubCovers = (stats.data.pubSongs?.songs || []).map(s => s.coverHttp).filter(Boolean).slice(0, 3) as string[];
+  const pubCovers = (stats.data.pubSongs?.songs || []).map(s => s.img || s.coverHttp).filter(Boolean).slice(0, 3) as string[];
   const cloudCovers = (stats.data.cloud?.recent || []).filter(s => s.hasCover).slice(0, 3).map(s => coverUrl(s.filename)).filter(Boolean) as string[];
   return <Page><Section title="曲库"><Grid variant="three">
       <MediaEntry title="公共曲库" kicker={`${pubCount} 首公共曲目`} sub={`${pubCount} 首公共曲目`} covers={pubCovers} tone="public" onPress={() => nav.go('public')} />

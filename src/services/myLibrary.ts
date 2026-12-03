@@ -12,6 +12,7 @@ export interface LibSong {
   interval: string; quality: string; filename: string; subPath: string;
   ext: string; hasCover: boolean; hasLyric: boolean; mtime: number; size: number;
   coverHttp?: string; // [识别补全 1010] 在线识别封面直链(服务端 songOut 投影透传;SongRow 优先于嵌入图)
+  img?: string; // 公共曲库 External 源返回的封面直链
 }
 export interface LibStats { songs: number; artists: number; albums: number; totalBytes: number }
 
@@ -30,8 +31,8 @@ export function toSongItem(l: LibSong, lib?: string): SongItem {
     albumName: l.album || undefined,
   } as SongItem;
   // [识别补全 1010] 在线识别封面直链→img(播放条/黑胶盘心/详情页封面全链受益)
-  const coverHttp = (l as LibSong & { coverHttp?: string }).coverHttp;
-  if (coverHttp) s.img = coverHttp;
+  const coverHttp = (l as LibSong & { coverHttp?: string; img?: string }).coverHttp;
+  if (l.img || coverHttp) s.img = l.img || coverHttp;
   if (lib) (s as SongItem & { _lib?: string })._lib = lib; // ④公共曲库:lib 随歌携带(队列/详情跨页播放不丢域)
   return s;
 }

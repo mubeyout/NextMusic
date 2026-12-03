@@ -69,6 +69,7 @@ export const cloudLib = {
       mtime: Number(it.mtime || 0),
       size: Number(it.size || 0),
       coverHttp: it.coverHttp || it.songInfo?.img || undefined,
+      img: it.img || it.songInfo?.img || undefined,
     }));
 
     const albums = new Map<string, CloudHome['albums'][number]>();
