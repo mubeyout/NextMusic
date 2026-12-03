@@ -374,20 +374,41 @@ export function LibraryScreen() {
     const [pub, cloud, device] = await Promise.all([myLib.stats('public').catch(() => null), token ? myLib.stats().catch(() => null) : null, deviceSongsDetailed().catch(() => [])]);
     return { pub, cloud, device };
   }, [token, tick], { pub: null, cloud: null, device: [] as SongItem[] });
+  const pubCount = stats.data.pub?.songs || 0;
   return <Page><PageHead title="媒体库" />
     <Section title="曲库"><Grid variant="three">
-      <MediaEntry title="公共曲库" kicker={`${stats.data.pub?.songs || 0} 首公共曲目`} sub={`${stats.data.pub?.songs || 0} 首公共曲目`} icon="library" onPress={() => nav.go('public')} />
-      <MediaEntry title={token ? '云曲库' : '登录后使用云曲库'} kicker="服务器个人音乐空间 · 缓存与下载" sub={token ? `${stats.data.cloud?.songs || 0} 首 · 服务器` : '登录服务器账号后开启'} icon="cloud" onPress={() => nav.go(token ? 'cloud' : 'login')} />
-      <MediaEntry title="本机音乐" kicker="浏览器导入 · 不上传服务器" sub="导入音频后离线可播" icon="devices" onPress={() => nav.go('device')} />
+      <MediaEntry title="公共曲库" kicker={`${pubCount} 首公共曲目`} sub={`${pubCount} 首公共曲目`} onPress={() => nav.go('public')} />
+      <MediaEntry title={token ? '云曲库' : '登录后使用云曲库'} kicker="服务器个人音乐空间 · 缓存与下载" sub={token ? `${stats.data.cloud?.songs || 0} 首 · 服务器` : '登录服务器账号后开启'} onPress={() => nav.go(token ? 'cloud' : 'login')} />
+      <MediaEntry title="本机音乐" kicker="浏览器导入 · 不上传服务器" sub="导入音频后离线可播" wave onPress={() => nav.go('device')} />
     </Grid></Section>
-    <Section title="第三方媒体库" more="管理连接 ›" onMore={() => nav.go('providers')}>
+    <Section title="第三方媒体库" actions={<>
+      <Press name="lib-manage" onPress={() => nav.go('providers')}><Text dataSet={nm('lib-manage-text')}>管理连接</Text><Icon name="chevronright" size={13} color="#989898" /></Press>
+      <Press name="lib-add" onPress={() => nav.go('provider')}><Icon name="add" size={15} color="#06130b" /><Text dataSet={nm('lib-add-text')}>添加媒体库</Text></Press>
+    </>}>
       {accounts.length ? <Grid variant="two">{accounts.map(a => <Press key={a.id} name="setting-row" onPress={() => nav.go('provider', { id: a.id })}><View dataSet={nm('settings-icon')}><Icon name="server" size={20} color={GREEN} /></View><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{a.name}</Text><Text dataSet={nm('setting-help')}>{PROVIDER_META[a.type]?.label || a.type} · {a.base}</Text></View><Icon name="chevronright" size={15} color="#737373" /></Press>)}</Grid>
-        : <View style={{ width: 374, maxWidth: '100%' }}><Empty title="连接自己的音乐服务器" sub="支持 Emby、Navidrome、WebDAV、Plex 等来源" action={<Button primary title="添加连接" onPress={() => nav.go('provider')} />} /></View>}
+        : <View dataSet={nm('library-empty')}>
+          <Icon name="server" size={28} color="#989898" />
+          <Text dataSet={nm('library-empty-title')}>连接自己的音乐服务器</Text>
+          <Text dataSet={nm('library-empty-sub')}>添加 Emby、Navidrome、WebDAV 等音乐来源</Text>
+          <Press name="lib-add" onPress={() => nav.go('provider')}><Text dataSet={nm('lib-add-text')}>添加连接</Text></Press>
+        </View>}
     </Section>
+    <Press name="library-offline" onPress={() => nav.go('downloads')}>
+      <Icon name="download" size={20} color="#b3b3b3" />
+      <View dataSet={nm('library-offline-copy')}><Text dataSet={nm('library-offline-title')}>下载与缓存</Text><Text dataSet={nm('library-offline-sub')}>查看下载中、已完成的音乐</Text></View>
+      <Icon name="chevronright" size={15} color="#737373" />
+    </Press>
   </Page>;
 }
-function MediaEntry({ title, kicker, sub, icon, onPress }: { title: string; kicker: string; sub: string; icon: string; onPress: () => void }) {
-  return <Press name="media-entry" onPress={onPress}><View dataSet={nm('quick-top')}><Icon name={icon} size={28} color={GREEN} /><Icon name="chevronright" size={17} color="#737373" /></View><View><Text dataSet={nm('eyebrow')}>{kicker}</Text><Text dataSet={nm('media-entry-title')}>{title}</Text><Text dataSet={nm('media-entry-sub')}>{sub}</Text></View></Press>;
+function MediaEntry({ title, kicker, sub, wave, onPress }: { title: string; kicker: string; sub: string; wave?: boolean; onPress: () => void }) {
+  return <Press name="media-entry" onPress={onPress}>
+    <View dataSet={nm('media-entry-copy')}>
+      <Text dataSet={nm('media-entry-kicker')}>{kicker}</Text>
+      <Text dataSet={nm('media-entry-title')}>{title}</Text>
+      <Text dataSet={nm('media-entry-sub')}>{sub}</Text>
+    </View>
+    {wave ? <Icon name="library" size={16} color="#989898" /> : null}
+  </Press>;
 }
 
 export function ServerLibraryScreen({ kind }: { kind: 'public' | 'cloud' }) {
