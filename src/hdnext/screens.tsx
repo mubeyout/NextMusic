@@ -9,7 +9,8 @@ import { sync, lxToApp } from '../services/sync';
 import { lxapi } from '../services/lxapi';
 import { api, type SongItem, type SongListMeta } from '../services/server';
 import { downloads, subscribeDownloads } from '../services/downloads';
-import { myLib, toSongItem, type LibAlbum, type LibArtist, type LibSong } from '../services/myLibrary';
+import { myLib, toSongItem, coverUrl, type LibAlbum, type LibArtist, type LibSong } from '../services/myLibrary';
+import { pubLib } from '../services/publicLibrary';
 import { providers, providerApi, PROVIDER_META, type ProviderAcct } from '../services/providers';
 import { deviceSongsDetailed } from '../services/devicelibrary';
 import { cacheStale, cacheSet } from '../shared/hdcache';
@@ -413,18 +414,17 @@ export function LibraryScreen() {
     return () => { dead = true; };
   }, [accounts.map(a => a.id).join('|'), tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const stats = useAsync(async () => {
-    const [pub, cloud, pubHome, cloudHome, device] = await Promise.all([
-      myLib.stats('public').catch(() => null),
+    const [pub, cloud, pubSongs, device] = await Promise.all([
+      token ? pubLib.summary().catch(() => null) : null,
       token ? myLib.stats().catch(() => null) : null,
-      myLib.home('public').catch(() => null),
-      token ? myLib.home().catch(() => null) : null,
+      token ? pubLib.songs('recent', 8).catch(() => null) : null,
       deviceSongsDetailed().catch(() => []),
     ]);
-    return { pub, cloud, pubHome, cloudHome, device };
-  }, [token, tick], { pub: null, cloud: null, pubHome: null, cloudHome: null, device: [] as SongItem[] });
-  const pubCount = stats.data.pub?.songs || 0;
-  const pubCovers = (stats.data.pubHome?.recent || []).slice(0, 3).map(s => toSongItem(s, 'public').img).filter(Boolean) as string[];
-  const cloudCovers = (stats.data.cloudHome?.recent || []).slice(0, 3).map(s => toSongItem(s).img).filter(Boolean) as string[];
+    return { pub, cloud, pubSongs, device };
+  }, [token, tick], { pub: null, cloud: null, pubSongs: null, device: [] as SongItem[] });
+  const pubCount = stats.data.pub?.scan?.songs || 0;
+  const pubCovers = (stats.data.pubSongs?.songs || []).filter(s => s.hasCover).map(s => coverUrl(s.filename, 'public')).filter(Boolean).slice(0, 3) as string[];
+  const cloudCovers: string[] = [];
   return <Page><Section title="曲库"><Grid variant="three">
       <MediaEntry title="公共曲库" kicker={`${pubCount} 首公共曲目`} sub={`${pubCount} 首公共曲目`} covers={pubCovers} tone="public" onPress={() => nav.go('public')} />
       <MediaEntry title={token ? '云曲库' : '登录后使用云曲库'} kicker="服务器个人音乐空间 · 缓存与下载" sub={token ? `${stats.data.cloud?.songs || 0} 首 · 服务器` : '登录服务器账号后开启'} covers={cloudCovers} tone="cloud" onPress={() => nav.go(token ? 'cloud' : 'login')} />

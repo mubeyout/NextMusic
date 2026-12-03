@@ -113,6 +113,9 @@ export function pubSetShowEntry(v: boolean): Promise<void> {
 
 // ── 内容端点族(契约§3;分页 size 由调用方给:手机 50/HD 100) ──
 export const pubLib = {
+  summary(): Promise<PubSummary> {
+    return g(req('/api/public-library/summary'));
+  },
   albums(type: 'newest' | 'random' = 'newest', size = 50, offset = 0): Promise<{ albums: LibAlbum[]; total: number }> {
     return g(req(`/api/public-library/albums?type=${type}&size=${size}&offset=${offset}`));
   },

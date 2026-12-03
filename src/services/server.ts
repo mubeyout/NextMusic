@@ -117,6 +117,20 @@ function readCreds(): { username: string; password: string } | null {
   try { return JSON.parse(credKv.getString('c') || 'null'); } catch { return null; }
 }
 let reloginInFlight: Promise<boolean> | null = null;
+/** 会话过期时用本地存档凭据静默续登，返回最新 token/username/avatar（供 AppState 同步头像与会话） */
+export async function refreshSession(): Promise<{ token: string; username?: string; avatar?: string | null } | null> {
+  const c = readCreds();
+  if (!c || !store.base) return null;
+  try {
+    const r = (await reqOnce('/api/user/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(c), timeout: 10000,
+    }, 5)) as { token?: string; username?: string; avatar?: string | null };
+    if (!r?.token) return null;
+    store.token = r.token;
+    return { token: r.token, username: r.username, avatar: r.avatar ?? null };
+  } catch { return null; }
+}
 async function tryRelogin(): Promise<boolean> {
   const c = readCreds();
   if (!c || !store.base) return false;
@@ -325,16 +339,23 @@ export const api = {
       return (d.list || []).map(a => ({ id: String(a.id ?? a.name), name: a.name, img: a.img || a.picUrl, publishTime: a.publishTime }));
     } catch { return []; }
   },
-  async login(username: string, password: string): Promise<{ success: boolean; token: string; username: string }> {
+  async login(username: string, password: string): Promise<{ success: boolean; token: string; username: string; avatar?: string | null }> {
     const r = (await req('/api/user/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
-    })) as { success: boolean; token: string; username: string };
+    })) as { success: boolean; token: string; username: string; avatar?: string | null };
     if (r?.token) saveCreds(username, password); // lx163g:登录成功即存档(供 401 自动重登)
     return r;
   },
   // 创建服务器用户（需服务器 frontend 授权码，对应控制台 x-frontend-auth）
+  // [老板令1121] 第三方媒体库配置服务端同步(与 web 同端点;存/删即推,启动拉平)
+  async providersPull(): Promise<unknown[] | null> {
+    try { return (await req('/api/user/providers', { timeout: 8000 })) as unknown[]; } catch { return null; }
+  },
+  async providersPush(list: unknown[]): Promise<void> {
+    try { await req('/api/user/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list || []) }); } catch { /* 离线静默,下次变更再推 */ }
+  },
   async createUser(name: string, password: string, frontendAuth: string, base?: string): Promise<true> {
     await req('/api/users', {
       method: 'POST',
@@ -350,4 +371,55 @@ export const api = {
       return true;
     } catch { return false; }
   },
+  /** 会话校验 + 拉取当前用户资料(含头像相对路径)；对应后端 GET /api/user/auth/verify */
+  async verifyMe(): Promise<{ valid: boolean; username: string | null; avatar: string | null }> {
+    try {
+      const r = (await req('/api/user/auth/verify', { headers: { 'x-user-token': store.token } })) as { valid?: boolean; username?: string | null; avatar?: string | null };
+      return { valid: !!r?.valid, username: r?.username || null, avatar: r?.avatar || null };
+    } catch { return { valid: false, username: null, avatar: null }; }
+  },
+  /** 上传头像：data:image/png|jpeg|webp|gif;base64,...（后端限 1MB）；返回头像相对 URL */
+  async uploadAvatar(avatarDataUrl: string): Promise<{ success: boolean; avatarUrl?: string; message?: string }> {
+    const r = (await req('/api/user/avatar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar: avatarDataUrl }),
+      timeout: 15000,
+    })) as { success?: boolean; avatarUrl?: string; message?: string };
+    return { success: !!r?.success, avatarUrl: r?.avatarUrl, message: r?.message };
+  },
+  /** 删除当前用户头像（回退首字母兜底） */
+  async deleteAvatar(): Promise<void> {
+    await req('/api/user/avatar', { method: 'DELETE' });
+  },
 };
+
+/**
+ * 解析后台管理面板地址（对齐 Docker Web admin-entry.js）：
+ * origin 取当前连接服务器；拉取 {origin}/js/config.js 读 window.CONFIG['admin.path']，
+ * 非法路径兜底 /admin/，空路径为 /；拉取失败同样兜底 {origin}/admin/。
+ * 未连接服务器（origin 为空）返回相对 /admin/。
+ */
+export async function resolveAdminUrl(base?: string): Promise<string> {
+  const origin = normalizeBase(base ?? store.base);
+  if (!origin) return '/admin/';
+  let path = '/admin/';
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const txt = await fetch(origin + '/js/config.js', { credentials: 'omit', cache: 'no-store', signal: ctrl.signal })
+      .then((r) => (r.ok ? r.text() : ''));
+    clearTimeout(t);
+    const m = txt.match(/window\.CONFIG\s*=\s*(\{[\s\S]*\})\s*;?\s*$/);
+    if (m) {
+      const cfg = JSON.parse(m[1]) as Record<string, unknown>;
+      const p = cfg && cfg['admin.path'];
+      if (typeof p === 'string') {
+        if (p === '') path = '/';
+        else if (p.charAt(0) !== '/' || p.indexOf('//') === 0 || /[\\\r\n?#]/.test(p)) path = '/admin/';
+        else path = p.replace(/\/+$/, '') + '/';
+      }
+    }
+  } catch { /* 兜底 /admin/ */ }
+  return origin + path;
+}

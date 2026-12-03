@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState as RNAppState } from 'react-native';
 import { createMMKV, type MMKV } from 'react-native-mmkv';
-import { api, store as httpStore, normalizeBase, clearCreds, csCache, type ServerConfig } from '../services/server';
+import { api, store as httpStore, normalizeBase, clearCreds, csCache, refreshSession, type ServerConfig } from '../services/server';
 import { sync, refetchAndBump } from '../services/sync';
 import { offlineQueue } from '../services/offlineQueue';
 import { clearFavs } from './favorites';
@@ -18,10 +18,11 @@ interface Persisted {
   base: string | null;
   token: string | null;
   username: string | null;
+  avatar: string | null;
 }
 
 export function load(): Persisted {
-  try { return { ...JSON.parse(kv.getString('app') || '{}') }; } catch { return { mode: null, base: null, token: null, username: null }; }
+  try { return { ...JSON.parse(kv.getString('app') || '{}') }; } catch { return { mode: null, base: null, token: null, username: null, avatar: null }; }
 }
 
 interface AppStateCtx extends Persisted {
@@ -29,7 +30,8 @@ interface AppStateCtx extends Persisted {
   serverConfig: ServerConfig | null;
   setMode: (m: RunMode | null) => void;
   connectServer: (base: string) => Promise<void>;
-  setAuth: (token: string | null, username: string | null) => void;
+  setAuth: (token: string | null, username: string | null, avatar?: string | null) => void;
+  setAvatar: (avatar: string | null) => void;
   /** 真正断开：清空服务器绑定/凭据/连接态，进入本地模式；重新使用需直连/登录 */
   disconnectServer: () => void;
 }
@@ -38,6 +40,17 @@ const Ctx = createContext<AppStateCtx>(null as unknown as AppStateCtx);
 
 function loadFallback(): Record<string, string> {
   try { return JSON.parse(kv.getString('ipFallback') || '{}'); } catch { return {}; }
+}
+
+/** 后端头像返回相对路径(如 /api/user/avatar?t=…)；拼服务端 base + query token(头像接口鉴权支持 query 带 token，Image 无法主动带 x-user-token 头)。已是完整 http(s) 地址则原样返回。 */
+export function resolveAvatar(avatar: string | null, base: string | null, token: string | null): string | null {
+  if (!avatar) return null;
+  if (/^https?:\/\//i.test(avatar)) return avatar;
+  if (/^data:/i.test(avatar)) return avatar; // 后端直接回传 base64 dataUrl，原样使用，不要再拼 host
+  const b = (base || '').replace(/\/+$/, '');
+  const sep = avatar.includes('?') ? '&' : '?';
+  const withToken = token ? `${sep}token=${encodeURIComponent(token)}` : '';
+  return `${b}${avatar}${withToken}`;
 }
 function portOf(b: string): string {
   const tail = b.replace(/^https?:\/\//, '').split('/')[0];
@@ -88,6 +101,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [base, setBase] = useState<string | null>(init.base);
   const [token, setToken] = useState<string | null>(init.token);
   const [username, setUsername] = useState<string | null>(init.username);
+  const [avatar, setAvatar] = useState<string | null>(init.avatar);
   const [serverConfig, setServerConfig] = useState<ServerConfig | null>(null);
   const connected = !!serverConfig; // lx164:提前计算——补传/前台 effect 需要监听连接转沿
 
@@ -97,8 +111,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   httpStore.username = username || ''; // 持久化恢复时同步 http store(私有源归属)
 
   useEffect(() => {
-    kv.set('app', JSON.stringify({ mode, base, token, username }));
-  }, [mode, base, token, username]);
+    kv.set('app', JSON.stringify({ mode, base, token, username, avatar }));
+  }, [mode, base, token, username, avatar]);
 
   // 浏览数据直连平台官方 API（LxEngine 沙箱），不经服务器；不再 auto-probe 默认地址。
   // 仅当用户此前手动配置过服务器时，启动时校验该地址可用性（用于同步/账号显示）。域名失败自动回落同端口已知 IP。
@@ -111,6 +125,28 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => setServerConfig(null));
   }, [base]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 会话恢复/重连后拉取一次用户资料：回填后端最新头像(相对路径)与用户名；后端无头像时保留本地值
+  useEffect(() => {
+    if (!connected || !token) return;
+    let dead = false;
+    api.verifyMe().then(r => {
+      if (dead) return;
+      if (r.valid) {
+        if (r.username) setUsername(u => u || r.username!);
+        if (r.avatar) setAvatar(r.avatar);
+        return;
+      }
+      // token 过期：verify 返回 200+valid:false（不是 401），不会触发 req 自动重登；用存档凭据静默续登并回填头像
+      void refreshSession().then(s => {
+        if (dead || !s) return;
+        setToken(s.token);
+        if (s.username) setUsername(s.username);
+        if (s.avatar) setAvatar(s.avatar);
+      });
+    }).catch(() => {});
+    return () => { dead = true; };
+  }, [connected, token]);
 
   // lx164:恢复连接→离线队列补传+广播重拉(connected false→true 沿;登录成功 token 置位同样触发)
   const wasUp = useRef(false);
@@ -138,7 +174,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [serverConfig, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value: AppStateCtx = {
-    mode, base, token, username,
+    mode, base, token, username, avatar,
     connected,
     serverConfig,
     setMode: m => setModeState(m),
@@ -153,11 +189,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setServerConfig(cfg);
       setModeState('server');
     },
-    setAuth: (t, u) => { setToken(t); setUsername(u); httpStore.token = t || ''; httpStore.username = u || ''; },
+    setAuth: (t, u, a) => { setToken(t); setUsername(u); setAvatar(a ?? null); httpStore.token = t || ''; httpStore.username = u || ''; },
+    setAvatar: a => setAvatar(a),
     disconnectServer: () => {
       setBase(null);
       setToken(null);
       setUsername(null);
+      setAvatar(null);
       setServerConfig(null);
       httpStore.base = '';
       httpStore.token = ''; httpStore.username = '';
