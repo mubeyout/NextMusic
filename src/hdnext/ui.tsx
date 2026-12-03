@@ -1,13 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet,
+  ActivityIndicator, findNodeHandle, Image, NativeModules, Platform, Pressable, ScrollView, StyleSheet,
   Text, TextInput, View, type ImageSourcePropType, type StyleProp, type ViewStyle,
-} from 'react-native';
+} from './rn';
 import { Icon } from '../theme/Icon';
 import type { SongItem, SongListMeta } from '../services/server';
 import { useCoverTint } from '../services/coverTint';
 
 export const IS_WEB = Platform.OS === 'web';
+
+// 遥控 OK：RN Pressable 不响应 DPAD_CENTER，聚焦时登记当前动作，由全局 onTVKey 触发。
+type PressAction = { fn?: () => void };
+let activePress: PressAction | null = null;
+export function activateFocusedPress(): boolean {
+  if (!activePress?.fn) return false;
+  activePress.fn();
+  return true;
+}
 export const GREEN = '#1ED760';
 export const nm = (name: string, variant?: string) => ({ nm2: name, ...(variant ? { variant } : {}) });
 
@@ -43,20 +52,69 @@ const SOURCE_SHORT: Record<string, string> = {
 };
 export const sourceShort = (source?: string) => (source && SOURCE_SHORT[source]) || sourceLabel(source) || '';
 
-export function Press({ children, onPress, onLongPress, name, variant, active, disabled, style, label }: {
+export function Press({ children, onPress, onLongPress, name, variant, active, disabled, style, label, tvFirst, noFocus, leftAnchor, rightAnchor }: {
   children?: React.ReactNode; onPress?: () => void; onLongPress?: () => void;
   name?: string; variant?: string; active?: boolean; disabled?: boolean;
   style?: StyleProp<ViewStyle>; label?: string;
+  /** TV/车机首焦:元素挂载时请求焦点(仅原生生效) */
+  tvFirst?: boolean;
+  /** TV/车机:仅触控可达,不进入方向键焦点链(用于卡片内重复热区) */
+  noFocus?: boolean;
+  /** TV:注册为内容区“左键边界锚点”(侧栏首项) */
+  leftAnchor?: boolean;
+  /** TV:注册为内容区右键入口锚点 */
+  rightAnchor?: boolean;
 }) {
+  // TV 焦点环铁律:透明描边常驻占位,聚焦只换色——零布局位移、内容不跳。
+  const flat = (!IS_WEB ? StyleSheet.flatten(style as ViewStyle | ViewStyle[]) : null) as ViewStyle | null;
+  const ringW = Math.max(typeof flat?.borderWidth === 'number' ? flat.borderWidth : 0, 2);
+  const ringC = typeof flat?.borderColor === 'string' ? flat.borderColor : 'transparent';
+  const hostRef = React.useRef<any>(null);
+  const actionRef = React.useRef<PressAction>({ fn: onPress });
+  actionRef.current.fn = onPress;
+  const [focused, setFocused] = React.useState(false);
+  React.useEffect(() => {
+    if ((!leftAnchor && !rightAnchor) || IS_WEB) return;
+    const t = setTimeout(() => {
+      const tag = findNodeHandle(hostRef.current);
+      if (tag) {
+        const mod = (NativeModules as any).TVFocus;
+        if (leftAnchor) mod?.setLeftAnchor?.(tag);
+        if (rightAnchor) mod?.setRightAnchor?.(tag);
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [leftAnchor, rightAnchor]);
+  React.useEffect(() => {
+    if (!tvFirst || IS_WEB) return;
+    // 等原生 view 挂载/布局完成再抢焦；标准 RN 不认 hasTVPreferredFocus，走 TVFocus 原生桥。
+    const t = setTimeout(() => {
+      const tag = findNodeHandle(hostRef.current);
+      const mod = (NativeModules as any).TVFocus;
+      if (tag && mod?.requestFocus) mod.requestFocus(tag);
+    }, 80);
+    return () => clearTimeout(t);
+  }, [tvFirst]);
   return (
     <Pressable
+      ref={hostRef}
       accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
-      onPress={onPress} onLongPress={onLongPress} focusable
+      onPress={onPress} onLongPress={onLongPress} focusable={!disabled && !noFocus} onFocus={() => { setFocused(true); activePress = actionRef.current; }} onBlur={() => setFocused(false)}
+      onLayout={() => {
+        if ((!leftAnchor && !rightAnchor) || IS_WEB) return;
+        const tag = findNodeHandle(hostRef.current);
+        if (tag) {
+          const mod = (NativeModules as any).TVFocus;
+          if (leftAnchor) mod?.setLeftAnchor?.(tag);
+          if (rightAnchor) mod?.setRightAnchor?.(tag);
+        }
+      }}
       dataSet={{ ...(name ? nm(name, variant) : {}), ...(active != null ? { active: active ? '1' : '0' } : {}) }}
       style={(state: { hovered?: boolean; pressed?: boolean; focused?: boolean }) => [
         styles.press, style,
+        !IS_WEB && { borderWidth: ringW, borderColor: ringC, borderRadius: flat?.borderRadius },
         state.pressed && { opacity: 0.76 },
-        !IS_WEB && state.focused && { borderWidth: 2, borderColor: GREEN },
+        !IS_WEB && focused && { borderColor: variant === 'primary' ? '#ffffff' : GREEN, elevation: 8 },
       ]}
     >{children}</Pressable>
   );
@@ -138,9 +196,9 @@ export function CoverCard({ item, onOpen, onPlay, sub }: {
   return <View dataSet={nm('cover-card')} style={tintStyle}>
     <View dataSet={nm('cover-wrap')}>
       <Press onPress={onOpen} label={item.name} style={{ width: '100%', height: '100%' }}><View dataSet={nm('cover')}><Art uri={item.img} seed={item.id || item.name} /></View></Press>
-      <Press name="cover-play" onPress={onPlay || onOpen} label={`播放 ${item.name}`}><Icon name="play" size={17} color="#06130b" /></Press>
+      <Press name="cover-play" noFocus onPress={onPlay || onOpen} label={`播放 ${item.name}`}><Icon name="play" size={17} color="#06130b" /></Press>
     </View>
-    <Press onPress={onOpen} label={item.name}>
+    <Press onPress={onOpen} label={item.name} noFocus>
       <Text dataSet={nm('card-title')} numberOfLines={1}>{item.name}</Text>
       {meta ? <Text dataSet={nm('card-sub')} numberOfLines={1}>{meta}</Text> : null}
     </Press>
@@ -209,17 +267,17 @@ export function Empty({ title, sub, loading, action }: { title: string; sub?: st
   </View>;
 }
 
-export function Button({ title, icon, onPress, primary, danger, disabled }: {
-  title: string; icon?: string; onPress?: () => void; primary?: boolean; danger?: boolean; disabled?: boolean;
+export function Button({ title, icon, onPress, primary, danger, disabled, tvFirst }: {
+  title: string; icon?: string; onPress?: () => void; primary?: boolean; danger?: boolean; disabled?: boolean; tvFirst?: boolean;
 }) {
-  return <Press name="btn" variant={primary ? 'primary' : danger ? 'danger' : undefined} onPress={onPress} disabled={disabled} label={title}>
+  return <Press name="btn" variant={primary ? 'primary' : danger ? 'danger' : undefined} onPress={onPress} disabled={disabled} label={title} tvFirst={tvFirst}>
     {icon ? <Icon name={icon} size={15} color={primary ? '#06130b' : danger ? '#ff6b75' : '#b3b3b3'} /> : null}
     <Text dataSet={nm('btn-text')}>{title}</Text>
   </Press>;
 }
 
-export function IconButton({ icon, onPress, label, active, size = 18 }: { icon: string; onPress?: () => void; label: string; active?: boolean; size?: number }) {
-  return <Press name="icon-btn" onPress={onPress} label={label} active={active}><Icon name={icon} size={size} color={active ? GREEN : '#b3b3b3'} /></Press>;
+export function IconButton({ icon, onPress, label, active, size = 18, tvFirst }: { icon: string; onPress?: () => void; label: string; active?: boolean; size?: number; tvFirst?: boolean }) {
+  return <Press name="icon-btn" onPress={onPress} label={label} active={active} tvFirst={tvFirst}><Icon name={icon} size={size} color={active ? GREEN : '#b3b3b3'} /></Press>;
 }
 
 export function Field({ label, value, onChangeText, placeholder, secure, onSubmit }: {

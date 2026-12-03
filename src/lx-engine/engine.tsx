@@ -250,6 +250,9 @@ export function LxEngineHost() {
         onMessage={onSdk}
         javaScriptEnabled
         focusable={false}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        style={{ width: 1, height: 1, opacity: 0 }}
         domStorageEnabled={false}
         originWhitelist={['*']}
         allowFileAccess={false}
@@ -264,6 +267,9 @@ export function LxEngineHost() {
         onMessage={onUsr}
         javaScriptEnabled
         focusable={false}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        style={{ width: 1, height: 1, opacity: 0 }}
         domStorageEnabled={false}
         originWhitelist={['*']}
         allowFileAccess={false}

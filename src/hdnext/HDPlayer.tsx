@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from './rn';
 import { Icon } from '../theme/Icon';
 import { usePlayer, usePlayerProgress } from '../state/PlayerProvider';
 import { useFav } from '../state/useFav';
@@ -78,7 +78,7 @@ export function PlayerView({ onClose }: { onClose?: () => void }) {
   const [view, setView] = useState('歌曲');
   const lyric = useAsync(() => song ? lxapi.lyric(song).catch(() => ({})) : Promise.resolve({}), [song?.source, song?.songmid], {} as any);
   const close = onClose || nav.closePlayer;
-  if (!song) return <View dataSet={nm('player-overlay')}><View dataSet={nm('focus-header')}><Button icon="back" title="返回" onPress={close} /><View style={{ flex: 1 }} /><View style={{ width: 70 }} /></View><Empty title="还没有正在播放的歌曲" sub="从首页、探索或搜索选择一首音乐" /></View>;
+  if (!song) return <View dataSet={nm('player-overlay')}><View dataSet={nm('focus-header')}><Button icon="back" title="返回" onPress={close} tvFirst /><View style={{ flex: 1 }} /><View style={{ width: 70 }} /></View><Empty title="还没有正在播放的歌曲" sub="从首页、探索或搜索选择一首音乐" /></View>;
   const lyricRaw = lyric.data.lyric || lyric.data.lrc || '';
   const lyricLines: LyricLine[] = (() => {
     if (!lyricRaw) return [];
@@ -91,7 +91,7 @@ export function PlayerView({ onClose }: { onClose?: () => void }) {
   return <View dataSet={nm('player-overlay')}>
     <View dataSet={nm('player-ambient')} style={song.img ? { backgroundImage: `url("${song.img}")` } : undefined} />
     <View dataSet={nm('focus-header')}>
-      <Button icon="back" title="返回" onPress={close} />
+      <Button icon="back" title="返回" onPress={close} tvFirst />
       <View dataSet={nm('player-view-tabs')}>{['歌曲', '歌词'].map(v =>
         <Press key={v} name="view-tab" active={view === v} onPress={() => setView(v)} label={v}><Text dataSet={nm('view-tab-text')}>{v}</Text></Press>)}</View>
       <View dataSet={nm('focus-header-tools')}>

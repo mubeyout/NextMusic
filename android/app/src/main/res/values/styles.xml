@@ -6,6 +6,7 @@
         <item name="android:statusBarColor">#121212</item>
         <item name="android:navigationBarColor">#0E0E0E</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
 
     <!-- lx47:浅色原生底(与 JS C.bg #F6F7F9 同源);MainActivity 按持久化主题择一 -->
@@ -15,6 +16,7 @@
         <item name="android:statusBarColor">#F6F7F9</item>
         <item name="android:navigationBarColor">#F0F1F4</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
 
 </resources>

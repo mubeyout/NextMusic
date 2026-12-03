@@ -3,6 +3,7 @@ package com.mubeyworks.nextmusic
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -10,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
+import android.view.View
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.ReactApplication
@@ -30,23 +32,9 @@ class MainActivity : ReactActivity() {
   }
 
   /**
-   * 批18(1112 老板令 1554):真遥控器 DPAD/OK 全链路——TV logcat 考古实锤:
-   * 1) 真遥控器(小米蓝牙语音遥控器 dev75 Keyboard 接口)发的就是标准 DPAD keycode 19-23:
-   *    老板三次按键会话(00:02/00:04/00:15)WindowManager 全记成 "Unhandled key: win=...
-   *    MainActivity"——keyCode=20 x32(含长按 repeat 序列)+ keyCode=23 x4,事件全部
-   *    送达了焦点窗口但 app 从没消费过(方向键批14d 根本没实现,CENTER 链路见下)
-   * 2) 已装 v185 APK dex 里 "onDPADCenter" 0 命中——批14d 的 dispatchKeyEvent 代码根本没进包
-   *    (构建时源码竞态坏包;且批14d 的 reactDelegate?.reactHost?.get()?.get() 取值链与
-   *    RN 0.87 实际 API 不符——ReactHost.currentReactContext 是直接 val,没有 .get(),故其
-   *    Kotlin 编译从未成功,装出去的一直是批14d 之前的旧源产物)
-   * 3) WebView 被 patch-webview-focus 设为 isFocusable=false(推屏沙箱防吞焦点的副作用),
-   *    原生 DPAD 永远到不了页面——而页面 real16 分区导航/确认键栈等的是页面内 keydown 事件
-   * 修:Activity 层拦 TV 键族 {DPAD_UP/DOWN/LEFT/RIGHT/CENTER(19-23)+ENTER(66)+
-   * NUMPAD_ENTER(160)+BUTTON_A(96)} 的 ACTION_DOWN/UP(含 repeat),经 RN bridge emit
-   * "onTVKey" {keyCode, action(0=down/1=up), repeat, repeatCount} → WebShell 合成 Chrome 74
-   * 可用的 KeyboardEvent 注入页面 document(页面侧 real16 分区导航+real15/14 确认键栈消费)。
-   * ReactContext 取值走 (application as ReactApplication).reactHost.currentReactContext
-   * ——ReloadModule.kt 同款仓内已验证链(ReactHost.kt: currentReactContext 直接 val)。
+   * [1203 三合一] hdnext 已是原生 RN 页面，遥控必须交给 Android 原生焦点引擎。
+   * 这里保留 onTVKey 事件（WebShell/car.html 仍靠它注入键盘事件），但绝不消费按键：
+   * 返回 false 让 DPAD/OK 继续走 RN Pressable 焦点链，否则原生 HD 的方向键会被全部吞掉。
    */
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
     val a = event.action
@@ -63,14 +51,46 @@ class MainActivity : ReactActivity() {
         }
         ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
             .emit("onTVKey", params)
-        // DPAD 族+BUTTON_A 消费掉(WebView 不可焦点原生 key 事件收不到;事件已 emit,消费防
-        // RN/系统焦点搜索乱跳);ENTER 族放行不消费(手机外接键盘 TextInput 需要 Enter 键;
-        // TV 上 RN 侧无人消费事件会自然落到 unhandled——但 JS 链路已 emit,注入照常工作)
-        return kc != KeyEvent.KEYCODE_ENTER && kc != KeyEvent.KEYCODE_NUMPAD_ENTER
+      } else {
+        Log.w("NM-TVKey", "reactContext null (boot?) — kc=" + kc + " emit skipped")
       }
-      Log.w("NM-TVKey", "reactContext null (boot?) — kc=" + kc + " emit skipped")
     }
+    // 确认键：优先走无障碍 ACTION_CLICK（RN Pressable 会映射到 onPress）。
+    if ((a == KeyEvent.ACTION_DOWN || a == KeyEvent.ACTION_UP) &&
+        event.keyCode in setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A)) {
+      val v = currentFocus ?: window.decorView.findFocus()
+      if (v != null && v.isShown && v.width > 0 && v.height > 0) {
+        if (a == KeyEvent.ACTION_DOWN) {
+          val ok = v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null)
+          Log.d("NM-TVKey", "ok-action focused=${v.javaClass.simpleName} handled=$ok")
+          if (!ok) tapView(v)
+        }
+        return true
+      }
+    }
+    // 右键边界兜底：侧栏按右键直接进内容区首项。
+    if (a == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT &&
+        TVFocusModule.focusRightAnchor(this, 216)) return true
+    // 左键边界兜底：内容区按左键直接回侧栏首项，避免 RN 焦点搜索落到不可见节点后丢失焦点。
+    if (a == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT &&
+        TVFocusModule.focusLeftAnchor(this, 216)) return true
+    // 其余按键不消费：原生 HD 焦点/激活由 RN 处理；WebView 壳已通过 onTVKey 收到同一按键。
     return super.dispatchKeyEvent(event)
+  }
+
+  private fun tapView(v: View) {
+    val loc = IntArray(2)
+    v.getLocationOnScreen(loc)
+    val x = loc[0] + v.width / 2f
+    val y = loc[1] + v.height / 2f
+    val now = android.os.SystemClock.uptimeMillis()
+    val root = window.decorView
+    val down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0)
+    val up = android.view.MotionEvent.obtain(now, now + 60, android.view.MotionEvent.ACTION_UP, x, y, 0)
+    root.dispatchTouchEvent(down)
+    root.dispatchTouchEvent(up)
+    down.recycle()
+    up.recycle()
   }
 
   /** 批18:TV 遥控器键族——DPAD 4 向+确认(23)+蓝牙遥控/键盘的 Enter 族(66/160)+手柄 A(96) */
@@ -82,7 +102,8 @@ class MainActivity : ReactActivity() {
   )
 
   private fun requestCarOptimizations() {
-    val isCar = resources.configuration.screenWidthDp >= 1400
+    // [1203] 只有真正 uiMode=car 的车机才请求忽略电池优化/音乐角色；平板(>=1400dp)不能被当成车机弹窗。
+    val isCar = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_CAR
     if (!isCar) return
     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
     if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {

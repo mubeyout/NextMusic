@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Text, View } from 'react-native';
+import { DeviceEventEmitter, Image, NativeModules, Platform, Text, View } from './rn';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Icon } from '../theme/Icon';
 import { useApp, resolveAvatar } from '../state/AppState';
@@ -12,7 +12,7 @@ import { settings, useSettings, QUALITY_LABEL, type Quality } from '../services/
 import { isWebServerMode, webDownloadLocal, webDownloadToServer } from '../services/downloads';
 import type { SongItem } from '../services/server';
 import { mountNM2Styles } from './style';
-import { Button, Empty, Grid, IconButton, Page, PageHead, Press, Section, GREEN, nm } from './ui';
+import { activateFocusedPress, Button, Empty, Grid, IconButton, Page, PageHead, Press, Section, GREEN, nm } from './ui';
 import { MAIN_ROUTES, NM2NavContext, ROUTE_TITLES, navGroupOf, useNM2Nav, type NM2Nav, type NM2Route, type NM2RouteName } from './router';
 import { setNM2Nav } from './global';
 import {
@@ -41,6 +41,7 @@ const NAV_GROUPS: { name: string; items: { route: NM2RouteName; icon: string; la
   { name: '曲库', items: [{ route: 'library', icon: 'library', label: '媒体库' }] },
 ];
 
+const TOP = Platform.OS === 'android' ? ((NativeModules as any).StatusBarManager?.HEIGHT || 24) : 0;
 export default function HDMain({ navigation }: any) {
   useEffect(() => { mountNM2Styles(); }, []);
   const app = useApp(); const player = usePlayer(); const appearance = useSettings();
@@ -67,7 +68,7 @@ export default function HDMain({ navigation }: any) {
   }), [route, history.length, go, back, reset, modal, openModal, notify]);
   useEffect(() => { setNM2Nav(nav); return () => setNM2Nav(null); }, [nav]);
   // dev-only 调试钩子:CDP 逐页比对时用 __nm2nav.go('explore') 直接跳页
-  useEffect(() => { if (import.meta.env.DEV && typeof window !== 'undefined') (window as any).__nm2nav = nav; }, [nav]);
+  useEffect(() => { if (typeof __DEV__ !== 'undefined' && __DEV__ && typeof window !== 'undefined') (window as any).__nm2nav = nav; }, [nav]);
   // 1203:横向 rail 支持鼠标滚轮左右滚动(web 已实现 real38-rail-wheel.js,桌面端对齐;无滚动条)
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -98,12 +99,12 @@ export default function HDMain({ navigation }: any) {
   const crumb = (route.name === 'provider' && route.params?.title) || ROUTE_TITLES[route.name] || `${ROUTE_TITLES[activeRoute] || 'home'} / ${route.params?.title || '详情'}`;
   const searchTop = () => go('search', { focus: true });
   return <NM2NavContext.Provider value={nav}>
-    <View dataSet={{ ...nm('shell'), theme: appearance.light ? 'light' : appearance.pureBlack ? 'black' : 'dark', textSize: appearance.textSize }} style={{ '--nm2-brand': accentHex } as any}>
+    <View dataSet={{ ...nm('shell'), theme: appearance.light ? 'light' : appearance.pureBlack ? 'black' : 'dark', textSize: appearance.textSize }} style={{ '--nm2-brand': accentHex, paddingTop: TOP, paddingBottom: 24 } as any}>
       <View dataSet={nm('sidebar')}>
         <Press name="brand" onPress={() => reset('home')}><Image source={brandMark} dataSet={nm('brand-mark')} style={{ width: 26, height: 26, borderRadius: 7 }} /><Text dataSet={nm('brand-name')}>NextMusic</Text><Text dataSet={nm('brand-badge')}>HD</Text></Press>
-        {NAV_GROUPS.map(group => <View key={group.name} dataSet={nm('nav-group')}>
+        {NAV_GROUPS.map((group, gi) => <View key={group.name} dataSet={nm('nav-group')}>
           {appearance.showTabLabels ? <Text dataSet={nm('nav-label')}>{group.name}</Text> : null}
-          {group.items.map(x => <NavItem key={x.route} {...x} labels={appearance.showTabLabels} active={activeRoute === x.route} onPress={() => reset(x.route)} />)}
+          {group.items.map((x, i) => <NavItem key={x.route} {...x} labels={appearance.showTabLabels} active={activeRoute === x.route} first={gi === 0 && i === 0} onPress={() => reset(x.route)} />)}
         </View>)}
         <View style={{ flex: 1 }} />
       </View>
@@ -138,8 +139,8 @@ function AvatarButton({ go }: { go: (n: string) => void }) {
   </Press>;
 }
 
-function NavItem({ route, icon, label, active, labels, onPress }: { route: string; icon: string; label: string; active: boolean; labels: boolean; onPress: () => void }) {
-  return <Press name="nav-item" active={active} onPress={onPress} label={label} style={labels ? undefined : { justifyContent: 'center' }}><Icon name={icon} size={18} color={active ? '#1ed760' : '#a2a2a2'} />{labels ? <Text dataSet={nm('nav-text')}>{label}</Text> : null}</Press>;
+function NavItem({ route, icon, label, active, labels, first, onPress }: { route: string; icon: string; label: string; active: boolean; labels: boolean; first?: boolean; onPress: () => void }) {
+  return <Press name="nav-item" active={active} onPress={onPress} label={label} tvFirst={first} leftAnchor={first} style={labels ? undefined : { justifyContent: 'center' }}><Icon name={icon} size={18} color={active ? '#1ed760' : '#a2a2a2'} />{labels ? <Text dataSet={nm('nav-text')}>{label}</Text> : null}</Press>;
 }
 
 function Screen({ route }: { route: NM2Route }) {
@@ -190,7 +191,7 @@ function ModalHost() {
     nav.notify(`已加入「${pl.name}」`); close();
   };
   return <View dataSet={nm('modal-backdrop')}><View dataSet={nm('modal')}>
-    <View dataSet={nm('modal-head')}><Text dataSet={nm('modal-title')}>{nav.modal?.title || (type === 'song' ? '歌曲操作' : type === 'quality' ? '播放音质' : type === 'speed' ? '播放设置' : type === 'sleep' ? '定时停止' : type === 'options' ? '播放设置' : type === 'playlists' ? '收藏到歌单' : '设置')}</Text><IconButton icon="close" label="关闭" onPress={close} /></View>
+    <View dataSet={nm('modal-head')}><Text dataSet={nm('modal-title')}>{nav.modal?.title || (type === 'song' ? '歌曲操作' : type === 'quality' ? '播放音质' : type === 'speed' ? '播放设置' : type === 'sleep' ? '定时停止' : type === 'options' ? '播放设置' : type === 'playlists' ? '收藏到歌单' : '设置')}</Text><IconButton icon="close" label="关闭" onPress={close} tvFirst /></View>
     {type === 'song' && song ? <><View dataSet={nm('setting-row')}><View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden' }}><Artwork song={song} /></View><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{song.name}</Text><Text dataSet={nm('setting-help')}>{song.singer}</Text></View></View>
       <ModalRow icon="play" title="立即播放" onPress={() => { p.playSong(song, p.queue.length ? p.queue : [song]); close(); }} /><ModalRow icon="next" title="下一首播放" onPress={() => { p.playNextUp(song); close(); nav.notify('已设为下一首'); }} />
       <ModalRow icon="add" title="添加到队列" onPress={() => { p.appendQueue(song); close(); nav.notify('已加入队列'); }} /><ModalRow icon="heart" title={fav.faved ? '取消收藏' : '收藏到歌单'} onPress={() => { if (fav.faved) { void fav.toggle(); close(); nav.notify('已取消收藏'); } else nav.openModal({ type: 'playlists', song, title: '收藏到歌单' }); }} />
@@ -224,17 +225,31 @@ export function HDAuthStandalone({ navigation }: any) {
     back: () => navigation.canGoBack() ? navigation.goBack() : navigation.replace('Main'), reset: () => navigation.replace('Main'),
     openPlayer: () => {}, closePlayer: () => {}, modal: null, openModal: () => {}, closeModal: () => {}, songMenu: () => {}, notify: message => { if (Platform.OS === 'web' && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nm2-notice', { detail: message })); },
   };
-  return <NM2NavContext.Provider value={stub}><View dataSet={{ ...nm('shell'), layout: 'plain' }}><AuthScreen signup={signup} /></View></NM2NavContext.Provider>;
+  return <NM2NavContext.Provider value={stub}><View dataSet={{ ...nm('shell'), layout: 'plain' }} style={{ paddingTop: TOP }}><AuthScreen signup={signup} /></View></NM2NavContext.Provider>;
 }
 
 export function HDBootScreen({ navigation }: any) {
   useEffect(() => { mountNM2Styles(); }, []);
-  return <View dataSet={{ ...nm('shell'), layout: 'plain' }}><Page>
+  return <View dataSet={{ ...nm('shell'), layout: 'plain' }} style={{ paddingTop: TOP }}><Page>
     <View style={{ maxWidth: 760, width: '100%', alignSelf: 'center', paddingTop: 40 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 36 }}><Image source={brandMark} style={{ width: 42, height: 42, borderRadius: 12 }} /><Text dataSet={nm('brand-name')} style={{ fontSize: 24 }}>NextMusic</Text></View>
       <View style={{ height: 230, borderRadius: 28, overflow: 'hidden', marginBottom: 34 }}><Image source={artSky} resizeMode="cover" style={{ width: '100%', height: '100%' }} /></View>
-      <PageHead title="从好音乐开始" sub="访客模式可直接浏览和播放；连接服务器后可同步收藏、歌单和云曲库。" />
-      <View dataSet={nm('detail-actions')}><Button primary icon="play" title="访客模式 · 直接进入" onPress={() => navigation.replace('Main')} /><Button icon="server" title="连接 / 登录服务器" onPress={() => navigation.navigate('AuthLogin')} /></View>
+      <Text dataSet={nm('boot-title')}>从好音乐开始</Text>
+      <Text dataSet={nm('boot-sub')}>访客模式可直接浏览和播放；连接服务器后可同步收藏、歌单和云曲库。</Text>
+      <View dataSet={nm('detail-actions')}><Button primary icon="play" title="访客模式 · 直接进入" tvFirst onPress={() => navigation.replace('Main')} /><Button icon="server" title="连接 / 登录服务器" onPress={() => navigation.navigate('AuthLogin')} /></View>
     </View>
   </Page></View>;
+}
+
+
+
+
+export function TVKeyBridge() {
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('onTVKey', (e: { action?: number; keyCode?: number }) => {
+      if (e?.action === 0 && [23, 66, 160, 96].includes(e.keyCode || 0)) activateFocusedPress();
+    });
+    return () => sub.remove();
+  }, []);
+  return null;
 }

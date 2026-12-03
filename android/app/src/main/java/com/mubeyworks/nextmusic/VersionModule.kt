@@ -1,5 +1,6 @@
 package com.mubeyworks.nextmusic
 
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -19,7 +20,9 @@ class VersionModule(reactContext: ReactApplicationContext) : ReactContextBaseJav
             Configuration.UI_MODE_TYPE_TELEVISION -> "tv"
             else -> {
                 val cfg = reactApplicationContext.resources.configuration
-                if (cfg.screenWidthDp >= 900 && cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && (cfg.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_NORMAL) "car" else "normal" // [实车实锤 1110] 星愿1920x1080@240density=1280dp<1400漏判→降阈900+横屏(手机横屏≤840dp,车机/平板≥960dp)
+                // [1203] 只有系统声明 automotive 的大屏横屏才补判车机；普通平板(1920dp)必须回 normal，交给 JS 的 Pad 判定进 HD。
+                val automotive = reactApplicationContext.packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
+                if (automotive && cfg.screenWidthDp >= 900 && cfg.orientation == Configuration.ORIENTATION_LANDSCAPE) "car" else "normal"
             }
         },
     )

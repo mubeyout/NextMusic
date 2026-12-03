@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Platform, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Text, TextInput, View } from './rn';
 import { Icon } from '../theme/Icon';
 import { useApp, resolveAvatar } from '../state/AppState';
 import { api, resolveAdminUrl } from '../services/server';

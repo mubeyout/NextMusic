@@ -222,7 +222,7 @@ export function WebShell({ entry }: { entry: string }) {
 }
 
 const st = StyleSheet.create({
-  host: { flex: 1, backgroundColor: '#121212' },
+  host: { flex: 1, backgroundColor: '#121212', paddingTop: Platform.OS === 'android' ? 24 : 0, paddingBottom: Platform.OS === 'android' ? 20 : 0 },
   web: { flex: 1, backgroundColor: '#121212' },
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: '#121212' },
   errText: { color: C.text, fontSize: 16, fontWeight: '700' },

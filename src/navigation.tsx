@@ -52,13 +52,10 @@ import { ArtistDetailScreen } from './screens/ArtistDetailScreen';
 import { AlbumDetailScreen } from './screens/AlbumDetailScreen';
 import { RoutePage } from './screens/RouteScreen';
 import { IS_HD_UI, isCarUi } from './services/appversion';
-import { HDMain } from './hd/HDMain';
+import HDMain, { HDBootScreen, HDAuthStandalone } from './hdnext/HDMain';
 import { CarShell } from './car/CarShell'; // [车机专属页面族 1105] v7 规格实施 → [1112 三版合一]WebView 壳载 car.html
 import { popWebBack } from './web/WebShell'; // [1112 三版合一]web 壳挂载期返回键让渡(仅 car/HD 形态,phone 路径零改动)
-import { HDPlayerSafe } from './hd/HDPlayer';
-import { HDBootScreen } from './hd/HDBootScreen';
-import { withPhoneScale } from './hd/HDMain';
-import { HDAuthLoginScreen } from './hd/HDAuthLogin';
+import { HDPlayerSafe } from './hdnext/HDPlayer';
 
 const navTheme = {
   ...DefaultTheme,
@@ -98,8 +95,11 @@ function TabBarManual({ tab, setTab }: { tab: number; setTab: (i: number) => voi
 
 export function RootNavigator() {
   useSettings(); // carlink:carModeUi 变更即重渲——导航层 IS_HD|carMode 双分流
-  const HD = isCarUi();
-  const CAR_UI = !IS_HD_UI && settings.get().carModeUi === true; // [1105+1111 三版合一] TV 设备恒 HDMain(IS_HD_UI)——蓝牙误切 carModeUi 也不再劫持电视
+  // [1203 三合一] TV/Pad/HD flavor 恒 HDMain；只有明确 formForce=car 或手机包车机开关才走 CarShell
+  let FF = settings.get().formForce ?? 'auto';
+  if (IS_HD_UI && FF === 'phone') FF = 'hd';
+  const HD = FF === 'hd' ? true : FF === 'phone' || FF === 'car' ? false : (IS_HD_UI || isCarUi());
+  const CAR_UI = FF === 'car' ? true : (FF === 'phone' || FF === 'hd') ? false : (!IS_HD_UI && settings.get().carModeUi === true);
   const { mode } = useApp();
   // 服务端 web 播放器不需要启动向导:直进主界面(本地模式);原生端保留三卡引导
   const initial = !mode ? (Platform.OS === 'web' ? 'Main' : 'Boot') : 'Main';
@@ -205,7 +205,7 @@ return (
         <Stack.Screen name="Boot" component={HD ? HDBootScreen : BootScreen} />
         <Stack.Screen name="Server" component={withPhoneScale(ServerScreen)} />
         <Stack.Screen name="Auth" component={withPhoneScale(AuthScreen)} />
-        <Stack.Screen name="AuthLogin" component={HD ? HDAuthLoginScreen : withEnter(AuthLoginScreen)} />
+        <Stack.Screen name="AuthLogin" component={HD ? HDAuthStandalone : withEnter(AuthLoginScreen)} />
         <Stack.Screen name="AuthSignup" component={withEnter(AuthSignupScreen)} />
         <Stack.Screen name="Main" component={CAR_UI ? CarShell : HD ? HDMain : MainTabs} />
         <Stack.Screen name="Player" component={HD ? HDPlayerSafe : PlayerScreen} options={{ contentStyle: SIDEBAR_LOCK_CONTENT, animation: 'none' }} />

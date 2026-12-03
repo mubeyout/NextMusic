@@ -780,6 +780,10 @@ input:focus-visible,textarea:focus-visible{outline:none}
 @media (max-width:1180px){[data-nm2="product-wall"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:1100px){[data-nm2="playlist-grid"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){[data-nm2="playlist-grid"]{grid-template-columns:repeat(2,minmax(0,1fr))}[data-nm2="mymusic-quick"]{grid-template-columns:1fr}[data-nm2="grid"][data-variant="two"]{grid-template-columns:1fr}}
+
+/* 1203 TV 启动页：标题在 HD 下不被 page-title 隐藏规则吃掉 */
+[data-nm2="boot-title"]{font-size:34px;line-height:44px;font-weight:750;letter-spacing:-.8px;color:var(--nm2-text);margin:0 0 8px}
+[data-nm2="boot-sub"]{color:var(--nm2-text2);font-size:13px;line-height:21px;margin:0 0 18px}
 `;
 
 export function mountNM2Styles() {

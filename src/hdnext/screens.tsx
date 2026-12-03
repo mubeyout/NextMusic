@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Text, TextInput, View } from './rn';
 import { Icon } from '../theme/Icon';
 import { usePlayer } from '../state/PlayerProvider';
 import { useApp } from '../state/AppState';
@@ -11,7 +11,6 @@ import { api, type SongItem, type SongListMeta } from '../services/server';
 import { downloads, subscribeDownloads } from '../services/downloads';
 import { toSongItem, coverUrl } from '../services/myLibrary';
 import { cloudLib, type CloudHome } from '../services/cloudLibrary';
-import { pubLib } from '../services/publicLibrary';
 import { pubLib } from '../services/publicLibrary';
 import { providers, providerApi, PROVIDER_META, type ProviderAcct } from '../services/providers';
 import { deviceSongsDetailed } from '../services/devicelibrary';
@@ -111,7 +110,7 @@ export function HomeScreen() {
       <Pills items={['全部', '音乐', '播客']} value="全部" onChange={k => k === '播客' ? nav.go('podcast') : k === '音乐' ? nav.go('explore') : undefined} />
     </View>
     <View dataSet={nm('home-highlights')}>
-      <Press name="daily-feature" onPress={playDaily} label="播放每日精选">
+      <Press name="daily-feature" rightAnchor onPress={playDaily} label="播放每日精选">
         <Image dataSet={nm('daily-art')} source={rec.data.pls[1]?.img ? { uri: rec.data.pls[1].img } : artSky} resizeMode="cover" />
         <View dataSet={nm('daily-shade')} />
         <View dataSet={nm('daily-open')}>
@@ -355,7 +354,7 @@ export function SearchScreen() {
   return <Page>
     <PageHead title="搜索" sub="歌曲、歌手、专辑，一次找到" />
     <Pills items={[{ key: 'song', label: '歌曲' }, { key: 'singer', label: '歌手' }, { key: 'album', label: '专辑' }]} value={mode} onChange={setMode} />
-    <View dataSet={nm('search-box')}><Icon name="search" size={18} color="#737373" /><TextInput dataSet={nm('input')} value={kw} onChangeText={setKw} onSubmitEditing={() => search()} placeholder="搜索歌曲 / 歌手 / 专辑 / 歌单 / 播客…" placeholderTextColor="#737373" returnKeyType="search" autoFocus={!!nav.route.params?.focus} />{kw ? <IconButton icon="close" label="清空" onPress={() => { setKw(''); setActiveQuery(''); }} /> : null}<Button primary title="搜索" onPress={() => search()} /></View>
+    <View dataSet={nm('search-box')}><Icon name="search" size={18} color="#737373" /><TextInput dataSet={nm('input')} value={kw} onChangeText={setKw} onSubmitEditing={() => search()} placeholder="搜索歌曲 / 歌手 / 专辑 / 歌单 / 播客…" placeholderTextColor="#737373" returnKeyType="search" autoFocus={!!nav.route.params?.focus && Platform.OS === 'web'} />{kw ? <IconButton icon="close" label="清空" onPress={() => { setKw(''); setActiveQuery(''); }} /> : null}<Button primary title="搜索" onPress={() => search()} /></View>
     {!hasResult ? <>
       <Section title="热门搜索" note="从这些名字开始"><Grid variant="three">{HOT_WORDS.map((w, i) => <Press key={w} name="hot-word" onPress={() => search(w)}><Text dataSet={nm('hot-index')}>{String(i + 1).padStart(2, '0')}</Text><Text dataSet={nm('row-title')} style={{ flex: 1 }}>{w}</Text><Icon name="chevronright" size={14} color="#737373" /></Press>)}</Grid></Section>
       <Section title="从歌手开始"><Grid variant="six">{HOT_ARTISTS.map(n => <Press key={n} name="artist-card" onPress={() => { setMode('singer'); search(n); }}><View dataSet={nm('artist-art')}><Art uri={artistArts.data[n]} icon="artist" round /></View><Text dataSet={nm('card-title')} numberOfLines={1}>{n}</Text></Press>)}</Grid></Section>
