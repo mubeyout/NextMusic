@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Image, Pressable, Text, View } from 'react-native';
 import { Icon } from '../theme/Icon';
 import { usePlayer, usePlayerProgress } from '../state/PlayerProvider';
 import { useFav } from '../state/useFav';
@@ -58,37 +58,18 @@ export function Playbar() {
 }
 
 function LyricsPanel({ lines, position, onSeek }: { lines: LyricLine[]; position: number; onSeek: (t: number) => void }) {
-  const ref = useRef<ScrollView>(null);
-  const offsets = useRef<number[]>([]);
-  const [height, setHeight] = useState(0);
   let active = -1;
   for (let i = 0; i < lines.length; i++) if (lines[i].t <= position + 0.15) active = i;
-  useEffect(() => {
-    if (active < 0) return;
-    const measured = offsets.current[active];
-    const y = typeof measured === 'number' && measured > 0 ? measured : active * 52;
-    const viewport = height || 320;
-    const top = Math.max(0, y - viewport / 2 + 18);
-    const anyRef = ref.current as any;
-    const node = anyRef?.getScrollableNode?.();
-    if (node && typeof node.scrollTop === 'number') node.scrollTop = top;
-    else anyRef?.scrollTo?.({ y: top, animated: true });
-  }, [active, height, lines.length]);
-  if (!lines.length) return <View dataSet={nm('lyrics-empty')}>
-    <Icon name="music" size={26} color="#737373" />
-    <Text dataSet={nm('lyrics-empty-title')}>这首歌曲暂时没有歌词</Text>
-    <Text dataSet={nm('lyrics-empty-sub')}>歌词入库后会自动显示在这里</Text>
+  if (!lines.length) return <View dataSet={nm('lyrics-two', 'empty')}>
+    <Text dataSet={nm('lyric-now')}>这首歌曲暂时没有歌词</Text>
+    <Text dataSet={nm('lyric-next')}>歌词入库后会自动显示在这里</Text>
   </View>;
-  return <ScrollView ref={ref} dataSet={nm('lyrics-scroll')} showsVerticalScrollIndicator={false} onLayout={e => setHeight(e.nativeEvent.layout.height || 0)}>
-    <View dataSet={nm('lyrics-inner')}>
-      {lines.map((l, i) => <Press key={i} onPress={() => onSeek(l.t)} label={l.text}>
-        <View dataSet={i === active ? nm('lyric-line', 'active') : nm('lyric-line')} onLayout={e => { offsets.current[i] = e.nativeEvent.layout.y; }}>
-          <Text dataSet={nm('lyric-text')}>{l.text}</Text>
-          {l.trans ? <Text dataSet={nm('lyric-trans')}>{l.trans}</Text> : null}
-        </View>
-      </Press>)}
-    </View>
-  </ScrollView>;
+  const cur = lines[Math.max(0, active)];
+  const next = lines[active + 1];
+  return <View dataSet={nm('lyrics-two')}>
+    <Press onPress={() => onSeek(cur.t)} label={cur.text}><Text dataSet={nm('lyric-now')}>{cur.text}</Text></Press>
+    {next ? <Press onPress={() => onSeek(next.t)} label={next.text}><Text dataSet={nm('lyric-next')}>{next.text}</Text></Press> : <Text dataSet={nm('lyric-next')}> </Text>}
+  </View>;
 }
 
 export function PlayerView({ onClose }: { onClose?: () => void }) {
@@ -130,13 +111,9 @@ export function PlayerView({ onClose }: { onClose?: () => void }) {
             <Text dataSet={nm('focus-title')} numberOfLines={2}>{song.name}</Text>
             <Press onPress={() => { close(); nav.go('search', { q: song.singer }); }}><Text dataSet={nm('focus-artist')}>{song.singer}{song.albumName ? ` · ${song.albumName}` : ''}</Text></Press>
           </View>
-          : <View dataSet={nm('lyrics-head')}>
-            <Text dataSet={nm('lyrics-head-title')} numberOfLines={1}>{song.name}</Text>
-            <Text dataSet={nm('lyrics-head-artist')} numberOfLines={1}>{song.singer}{song.albumName ? ` · ${song.albumName}` : ''}</Text>
-          </View>}
-        {view === '歌词' ? (lyric.loading
-          ? <View dataSet={nm('lyrics-empty')}><Text dataSet={nm('lyrics-empty-sub')}>歌词加载中…</Text></View>
-          : <LyricsPanel lines={lyricLines} position={position} onSeek={t => p.seekTo(t)} />) : null}
+          : lyric.loading
+            ? <View dataSet={nm('lyrics-two', 'empty')}><Text dataSet={nm('lyric-now')}>歌词加载中…</Text></View>
+            : <LyricsPanel lines={lyricLines} position={position} onSeek={t => p.seekTo(t)} />}
         <Text dataSet={nm('player-source')}>来源 · {sourceLabel(song.source)}</Text>
         <View dataSet={nm('timeline')}><SeekBar large /></View>
         <View dataSet={nm('transport')}>

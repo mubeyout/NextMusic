@@ -329,7 +329,8 @@ export const NM2_CSS = String.raw`
 [data-nm2="disc-cover"]>*, [data-nm2="disc-cover"] img{border-radius:50%!important;overflow:hidden}
 [data-nm2="disc-cover"] [data-nm2="cover-fallback"]{border-radius:50%}
 @keyframes nm2-disc-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
-[data-nm2="focus-info"]{min-width:0;max-width:600px}
+[data-nm2="focus-info"]{min-width:0;max-width:600px;display:flex;flex-direction:column;justify-content:center;align-self:center}
+[data-nm2="normal-player-info"]{height:170px;min-width:0;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden}
 [data-nm2="eyebrow"]{color:var(--nm2-text3);font-size:11px;letter-spacing:.12em}
 [data-nm2="focus-title"]{margin:16px 0 13px;color:var(--nm2-text);font-size:42px;line-height:50px;font-weight:550;letter-spacing:-.045em}
 [data-nm2="focus-artist"]{margin-top:10px;color:var(--nm2-text2);font-size:20px}
@@ -341,22 +342,13 @@ export const NM2_CSS = String.raw`
 [data-nm2="focus-tools"]{margin-top:26px;display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:12px}
 [data-nm2="focus-tools"] [data-nm2="btn"]{border:1px solid #ffffff0d}
 [data-nm2="focus-foot"]{display:none}
-/* 播放页歌词：独立滚动区 + 当前行高亮/自动居中，布局对齐 Docker Web lyrics-scroll */
-[data-nm2="focus-info"][data-variant="lyrics"]{align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-height:0;max-width:600px}
-[data-nm2="lyrics-head"]{margin:16px 0 2px;display:flex;flex-direction:column;gap:5px}
-[data-nm2="lyrics-head-title"]{color:var(--nm2-text);font-size:27px;line-height:34px;font-weight:600;letter-spacing:-.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-nm2="lyrics-head-artist"]{color:var(--nm2-text2);font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-nm2="lyrics-scroll"]{height:clamp(240px,38vh,420px);margin:8px 0 4px;overflow-y:auto;overflow-x:hidden;mask-image:linear-gradient(transparent,#000 14%,#000 88%,transparent);scrollbar-width:none}
-[data-nm2="lyrics-scroll"]::-webkit-scrollbar{display:none}
-[data-nm2="lyrics-inner"]{padding:24px 4px 28px;display:flex;flex-direction:column;gap:2px}
-[data-nm2="lyric-line"]{padding:11px 0;cursor:pointer}
-[data-nm2="lyric-text"]{color:var(--nm2-text3);font-size:clamp(17px,1.55vw,22px);line-height:1.45;font-weight:550;transition:color var(--nm2-motion),font-size var(--nm2-motion);white-space:pre-wrap}
-[data-nm2="lyric-trans"]{margin-top:4px;color:var(--nm2-text3);font-size:12px;line-height:18px;opacity:.80}
-[data-nm2="lyric-line"][data-variant="active"] [data-nm2="lyric-text"]{color:var(--nm2-brand);font-size:clamp(20px,1.8vw,26px);font-weight:650}
-[data-nm2="lyric-line"][data-variant="active"] [data-nm2="lyric-trans"]{color:var(--nm2-text2);opacity:1}
-[data-nm2="lyrics-empty"]{height:clamp(240px,38vh,420px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;color:var(--nm2-text3)}
-[data-nm2="lyrics-empty-title"]{color:var(--nm2-text2);font-size:18px;font-weight:550}
-[data-nm2="lyrics-empty-sub"]{font-size:12px;color:var(--nm2-text3)}
+/* 播放页歌词：只显示当前行+下一行，固定 170 与歌曲信息区等高，不滚动、不改变页面高度 */
+[data-nm2="lyrics-two"]{height:170px;min-width:0;padding-top:8px;display:flex;flex-direction:column;justify-content:center;gap:18px;overflow:hidden}
+[data-nm2="lyric-now"]{color:var(--nm2-brand);font-size:clamp(24px,2.1vw,31px);line-height:1.32;font-weight:650;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-nm2="lyric-next"]{color:var(--nm2-text3);font-size:clamp(18px,1.6vw,22px);line-height:1.4;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-nm2="lyrics-two"][data-variant="empty"]{gap:7px;justify-content:center}
+[data-nm2="lyrics-two"][data-variant="empty"] [data-nm2="lyric-now"]{color:var(--nm2-text2);font-size:20px;font-weight:550}
+[data-nm2="lyrics-two"][data-variant="empty"] [data-nm2="lyric-next"]{font-size:13px;color:var(--nm2-text3)}
 /* 全站唯一弹窗规范：Docker Web .dialog 540 / 22 / 28，所有 openModal 都走这里 */
 [data-nm2="modal-backdrop"]{position:absolute;inset:0;z-index:80;background:rgba(0,0,0,.60);display:flex;align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(8px)}
 [data-nm2="modal"]{width:min(540px,100%);max-height:calc(100% - 48px);padding:26px 28px 22px;border:1px solid rgba(255,255,255,.08);border-radius:var(--nm2-radius-xl);background:var(--nm2-elev);box-shadow:0 25px 100px rgba(0,0,0,.40);overflow:auto}
