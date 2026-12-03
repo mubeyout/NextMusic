@@ -61,16 +61,16 @@ export function AppearanceScreen() {
   const theme = s.light ? 'light' : s.pureBlack ? 'black' : 'dark';
   const accentKey = accentOf(s.accent);
   return <Page><PageHead title="外观与布局" sub="主题、字体大小、界面缩放与强调色" />
-    <Section title="主题" note="主题与文字大小立即应用；界面缩放独立调整整个操作界面。"><Grid variant="three">{[
+    <Section panel title="主题" note="主题与文字大小立即应用；界面缩放独立调整整个操作界面。"><Grid variant="three">{[
       { key: 'light', name: '浅色', sub: '白瓷卡片，清爽的阅读层次', bg: '#f6f7f9', fg: '#20242a' }, { key: 'dark', name: '深色', sub: '熟悉的黑灰，柔和的封面色', bg: '#121212', fg: '#fff' }, { key: 'black', name: '纯黑', sub: '纯黑画布，突出音乐与操作', bg: '#000', fg: '#fff' },
     ].map(t => <Press key={t.key} name="media-entry" active={theme === t.key} style={theme === t.key ? { borderColor: GREEN, borderWidth: 1 } : undefined} onPress={() => { settings.patch({ light: t.key === 'light', pureBlack: t.key === 'black' }); nav.notify(`已切换为${t.name}主题`); }}>
       <View style={{ height: 95, borderRadius: 12, backgroundColor: t.bg, padding: 15, borderWidth: 1, borderColor: '#ffffff18' }}><View style={{ width: 35, height: 6, borderRadius: 3, backgroundColor: GREEN }} /><View style={{ width: '72%', height: 9, borderRadius: 4, backgroundColor: t.fg, marginTop: 14, opacity: .9 }} /><View style={{ width: '48%', height: 7, borderRadius: 4, backgroundColor: t.fg, marginTop: 8, opacity: .35 }} /></View>
       <View><Text dataSet={nm('media-entry-title')}>{t.name}</Text><Text dataSet={nm('media-entry-sub')}>{t.sub}</Text></View>
     </Press>)}</Grid></Section>
-    <Section title="字体大小" note="较大模式同时匹配文字行高、按钮与歌曲行。">
+    <Section panel title="字体大小" note="较大模式同时匹配文字行高、按钮与歌曲行。">
       <Pills items={[{ key: 'normal', label: '标准' }, { key: 'large', label: '较大' }]} value={s.textSize} onChange={v => settings.set('textSize', v as 'normal' | 'large')} />
     </Section>
-    <Section title="强调色" note="用于主要操作、选中项和播放进度。">
+    <Section panel title="强调色" note="用于主要操作、选中项和播放进度。">
       <View dataSet={nm('accents')} style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
         {ACCENTS.map(a => <Press key={a.key} name="accent-choice" active={accentKey === a.key} onPress={() => settings.set('accent', a.hex)} label={a.label}>
           <View style={{ width: 30, height: 30, borderRadius: 50, backgroundColor: a.hex, alignItems: 'center', justifyContent: 'center', borderColor: accentKey === a.key ? GREEN : 'transparent', borderWidth: 2 }}>
@@ -79,8 +79,8 @@ export function AppearanceScreen() {
         </Press>)}
       </View>
     </Section>
-    <Section title="界面缩放" note="即时作用于桌面窗口"><Pills items={['90%', '100%', '110%', '125%', '150%']} value={s.uiScale} onChange={v => settings.set('uiScale', v)} /></Section>
-    <Section title="界面选项"><SettingRow label="显示侧栏文字" help="窄屏时可收起文字，仅保留图标" toggle={s.showTabLabels} onToggle={v => settings.set('showTabLabels', v)} /></Section>
+    <Section panel title="界面缩放" note="即时作用于桌面窗口"><Pills items={['90%', '100%', '110%', '125%', '150%']} value={s.uiScale} onChange={v => settings.set('uiScale', v)} /></Section>
+    <Section panel title="界面选项"><SettingRow label="显示侧栏文字" help="窄屏时可收起文字，仅保留图标" toggle={s.showTabLabels} onToggle={v => settings.set('showTabLabels', v)} /></Section>
   </Page>;
 }
 
@@ -104,13 +104,13 @@ const CACHE_BOOL: [keyof AppSettings, string, string][] = [
 export function PlaybackScreen() {
   const s = useSettings(); const nav = useNM2Nav(); const player = usePlayer();
   return <Page><PageHead title="播放与队列" sub="播放行为、队列与快捷操作" />
-    <Section title="播放">
+    <Section panel title="播放">
       <SettingRow label="在线播放音质" help="实际可用音质由歌曲与当前音源决定。" value={QUALITY_LABEL[s.playQuality]} />
       <View dataSet={nm('pills')}>{(['128k', '320k', 'flac'] as Quality[]).map(q => <Press key={q} name="pill" active={s.playQuality === q} onPress={() => settings.set('playQuality', q)}><Text dataSet={nm('pill-text')}>{QUALITY_LABEL[q]}</Text></Press>)}</View>
       {PLAYBACK_BOOL.map(([key, label, help]) => <SettingRow key={key} label={label} help={help} toggle={!!s[key]} onToggle={v => settings.set(key, v as never)} />)}
       <SettingRow label="播放设备" help="选择同一网络中的可用设备进行投播。" value={player.cast ? '正在投屏' : '本机播放'} onPress={() => nav.go('cast')} />
     </Section>
-    <Section title="歌词与操作">{OPERATION_BOOL.map(([key, label, help]) => <SettingRow key={key} label={label} help={help} toggle={!!s[key]} onToggle={v => settings.set(key, v as never)} />)}</Section>
+    <Section panel title="歌词与操作">{OPERATION_BOOL.map(([key, label, help]) => <SettingRow key={key} label={label} help={help} toggle={!!s[key]} onToggle={v => settings.set(key, v as never)} />)}</Section>
   </Page>;
 }
 export function AllSettingsScreen() { return <PlaybackScreen />; }
@@ -164,7 +164,7 @@ function LocalServerSection() {
     finally { setBusy(false); await refresh(); }
   };
 
-  return <Section title="本地后台服务器" note="桌面端独有：在本机内嵌完整后端，仅监听 127.0.0.1:9527，用户数据保存在本机应用目录。">
+  return <Section panel title="本地后台服务器" note="桌面端独有：在本机内嵌完整后端，仅监听 127.0.0.1:9527，用户数据保存在本机应用目录。">
     <SettingRow label="启用本地后端" help="开启后在本机运行完整 NextMusic 服务" toggle={s.enableLocalServer} onToggle={onToggle} value={running ? '✓ 运行中 · 9527' : '未运行'} />
     <View dataSet={nm('detail-actions')}>
       <Button title="打开后台管理" disabled={!running || busy} onPress={() => nav.go('admin')} />
@@ -436,21 +436,21 @@ export function DownloadsScreen() {
   return <Page><PageHead title="下载与缓存" sub={`${recs.length} 首已完成 · ${fmtBytes(downloads.totalBytes())}`} />
     <Pills items={[{ key: 'done', label: '已完成' }, { key: 'active', label: '下载中' }, { key: 'failed', label: '失败记录' }]} value={tab} onChange={v => setTab(v as 'done' | 'active' | 'failed')} />
     {tab === 'done'
-      ? <Section title="已完成">{recs.length ? <SongList songs={recs.map(r => r.song)} current={current} onPlay={playSong} onMore={nav.songMenu} /> : <Empty title="还没有下载记录" sub="在歌曲菜单或歌单详情中开始下载" />}</Section>
+      ? <Section panel title="已完成">{recs.length ? <SongList songs={recs.map(r => r.song)} current={current} onPlay={playSong} onMore={nav.songMenu} /> : <Empty title="还没有下载记录" sub="在歌曲菜单或歌单详情中开始下载" />}</Section>
       : tab === 'active'
-        ? <Section title="下载中"><Empty title={active ? `${active} 个任务正在下载` : '当前没有正在下载的任务'} sub="下载中的任务会在这里显示进度" /></Section>
+        ? <Section panel title="下载中"><Empty title={active ? `${active} 个任务正在下载` : '当前没有正在下载的任务'} sub="下载中的任务会在这里显示进度" /></Section>
         : fails.length
-          ? <Section title="失败记录">{fails.map(f => <SettingRow key={f.key} label={f.name} help={f.err} value={new Date(f.at).toLocaleString()} />)}<View dataSet={nm('detail-actions')}><Button title="重试可恢复任务" onPress={() => { const r = retryFails(); nav.notify(`已重新加入 ${r.retried} 个任务`); }} /><Button danger title="清空失败记录" onPress={() => { clearFails(); setTick(t => t + 1); }} /></View></Section>
-          : <Section title="失败记录"><Empty title="没有失败记录" sub="下载失败的任务会在这里列出" /></Section>}
-    <Section title="下载偏好">
+          ? <Section panel title="失败记录">{fails.map(f => <SettingRow key={f.key} label={f.name} help={f.err} value={new Date(f.at).toLocaleString()} />)}<View dataSet={nm('detail-actions')}><Button title="重试可恢复任务" onPress={() => { const r = retryFails(); nav.notify(`已重新加入 ${r.retried} 个任务`); }} /><Button danger title="清空失败记录" onPress={() => { clearFails(); setTick(t => t + 1); }} /></View></Section>
+          : <Section panel title="失败记录"><Empty title="没有失败记录" sub="下载失败的任务会在这里列出" /></Section>}
+    <Section panel title="下载偏好">
       <SettingRow label="下载音质" value={QUALITY_LABEL[s.downloadQuality]} />
       <View dataSet={nm('pills')}>{(['128k', '320k', 'flac'] as Quality[]).map(q => <Press key={q} name="pill" active={s.downloadQuality === q} onPress={() => settings.set('downloadQuality', q)}><Text dataSet={nm('pill-text')}>{QUALITY_LABEL[q]}</Text></Press>)}</View>
       <SettingRow label="同时下载数" help="并行下载的任务数量（1–5 项）" value={`${s.maxConcurrent} 项`} />
       <View dataSet={nm('pills')}>{[1, 2, 3, 4, 5].map(n => <Press key={n} name="pill" active={s.maxConcurrent === n} onPress={() => settings.set('maxConcurrent', n)}><Text dataSet={nm('pill-text')}>{`${n} 项`}</Text></Press>)}</View>
       <SettingRow label="本机保存位置" help="桌面端下载文件保存到本机下载目录。" value={s.downloadDir === 'custom' ? '自选目录' : '系统音乐目录'} />
     </Section>
-    <Section title="缓存" note="缓存可减少重复取链与下载。">{CACHE_BOOL.map(([key, label, help]) => <SettingRow key={key} label={label} help={help} toggle={!!s[key]} onToggle={v => settings.set(key, v as never)} />)}</Section>
-    <Section title="任务"><Button danger title="清空全部下载记录" onPress={() => { downloads.clearAll(); setTick(t => t + 1); nav.notify('下载记录已清空'); }} /></Section>
+    <Section panel title="缓存" note="缓存可减少重复取链与下载。">{CACHE_BOOL.map(([key, label, help]) => <SettingRow key={key} label={label} help={help} toggle={!!s[key]} onToggle={v => settings.set(key, v as never)} />)}</Section>
+    <Section panel title="任务"><Button danger title="清空全部下载记录" onPress={() => { downloads.clearAll(); setTick(t => t + 1); nav.notify('下载记录已清空'); }} /></Section>
   </Page>;
 }
 
@@ -474,12 +474,12 @@ export function FxScreen() {
   );
 
   return <Page><PageHead title="均衡器与音效" sub="听感模式、均衡器与空间音效" right={<Button title="重置 EQ" onPress={() => { resetEQ(); nav.notify('已重置均衡器'); }} />} />
-    <Section title="听感模式"><Pills items={SOUND_MODES.map(m => ({ key: m.id, label: m.name }))} value={currentSoundMode()} onChange={v => applySoundMode(v as any)} /></Section>
+    <Section panel title="听感模式"><Pills items={SOUND_MODES.map(m => ({ key: m.id, label: m.name }))} value={currentSoundMode()} onChange={v => applySoundMode(v as any)} /></Section>
 
-    <Section title="均衡器预设"><Pills items={FX_DEFAULT_PRESETS.map(p => p.name)} value={fx.activePresetName || ''} onChange={v => applyFxPreset(v)} /></Section>
-    <Section title="十段均衡器" note="-12 dB ～ +12 dB"><Grid variant="six">{fx.settings.eq.map((value, i) => <View key={i} dataSet={nm('media-entry')} style={{ minHeight: 150, padding: 14, alignItems: 'center' }}><Text dataSet={nm('setting-label')}>{FX_FREQ_LABELS[i]}</Text><Text dataSet={nm('media-entry-title')} style={{ fontSize: 22 }}>{value > 0 ? '+' : ''}{value.toFixed(1)}</Text><View dataSet={nm('detail-actions')}><Button title="−" onPress={() => setEQ(i, Math.max(-12, value - .5))} /><Button title="+" onPress={() => setEQ(i, Math.min(12, value + .5))} /></View></View>)}</Grid></Section>
+    <Section panel title="均衡器预设"><Pills items={FX_DEFAULT_PRESETS.map(p => p.name)} value={fx.activePresetName || ''} onChange={v => applyFxPreset(v)} /></Section>
+    <Section panel title="十段均衡器" note="-12 dB ～ +12 dB"><Grid variant="six">{fx.settings.eq.map((value, i) => <View key={i} dataSet={nm('media-entry')} style={{ minHeight: 150, padding: 14, alignItems: 'center' }}><Text dataSet={nm('setting-label')}>{FX_FREQ_LABELS[i]}</Text><Text dataSet={nm('media-entry-title')} style={{ fontSize: 22 }}>{value > 0 ? '+' : ''}{value.toFixed(1)}</Text><View dataSet={nm('detail-actions')}><Button title="−" onPress={() => setEQ(i, Math.max(-12, value - .5))} /><Button title="+" onPress={() => setEQ(i, Math.min(12, value + .5))} /></View></View>)}</Grid></Section>
 
-    <Section title="空间与混响" note="选择环境后，再调整原声与混响比例。">
+    <Section panel title="空间与混响" note="选择环境后，再调整原声与混响比例。">
       <Pills items={FX_REVERB_OPTIONS.map(r => ({ key: r.id, label: r.name }))} value={reverb.id} onChange={v => setReverb(v)} />
       <SettingRow label="原声增益" help="干声比例" value={`${reverb.mainGain.toFixed(1)}×`} />
       {stepper(v => setReverbGain('main', v), reverb.mainGain, .1, 0, 3)}
@@ -487,12 +487,12 @@ export function FxScreen() {
       {stepper(v => setReverbGain('send', v), reverb.sendGain, .1, 0, 3)}
     </Section>
 
-    <Section title="音调" note="改变音高；1.00× 为原始音调。">
+    <Section panel title="音调" note="改变音高；1.00× 为原始音调。">
       <Pills items={PITCH_STEPS.map(p => ({ key: String(p), label: `${p.toFixed(2)}×` }))} value={String(pitch)} onChange={v => setFxPitch(Number(v))} />
       <View dataSet={nm('detail-actions')}><Button title="恢复原始音调" onPress={resetFxPitch} /></View>
     </Section>
 
-    <Section title="立体环绕" note="耳机收听时更容易分辨左右声像的移动。">
+    <Section panel title="立体环绕" note="耳机收听时更容易分辨左右声像的移动。">
       <SettingRow label="启用环绕" toggle={panner.enable} onToggle={v => setPanner({ enable: v })} />
       <SettingRow label="移动速度" value={`${panner.speed}`} />
       {stepper(v => setPanner({ speed: v }), panner.speed, 1, 1, 50)}
@@ -500,7 +500,7 @@ export function FxScreen() {
       {stepper(v => setPanner({ distance: v }), panner.distance, 1, 1, 30)}
     </Section>
 
-    <Section title="声音增强" note="按需启用，减少多种增强同时叠加。">
+    <Section panel title="声音增强" note="按需启用，减少多种增强同时叠加。">
       <Pills items={BASS_MODES.map(b => ({ key: String(b.id), label: b.label }))} value={String(viper.bassMode)} onChange={v => setViper({ bassMode: Number(v) as 0 | 1 | 2 | 3 })} />
       <SettingRow label="增强强度" value={`${Math.round(viper.bassLevel * 100)}%`} />
       {stepper(v => setViper({ bassLevel: v }), viper.bassLevel, .05, 0, 1)}
@@ -510,7 +510,7 @@ export function FxScreen() {
       <SettingRow label="限幅保护" toggle={viper.limiterEnable} onToggle={v => setViper({ limiterEnable: v })} />
     </Section>
 
-    <Section title="耳机校正" note="选择实际佩戴的耳机型号，应用内置测量校正。">
+    <Section panel title="耳机校正" note="选择实际佩戴的耳机型号，应用内置测量校正。">
       <Pills items={[{ key: '', label: '关闭' }, ...AUTOEQ_MODELS.map(m => ({ key: m, label: m }))]} value={viper.autoeqName} onChange={v => setViper({ autoeqName: v, autoeqOn: !!v })} />
       <SettingRow label="启用耳机校正" help="需先选择耳机型号" toggle={viper.autoeqOn} onToggle={v => { if (v && !viper.autoeqName) { nav.notify('请先选择耳机型号'); return; } setViper({ autoeqOn: v }); }} />
     </Section>
@@ -613,8 +613,8 @@ export function LicenseScreen() {
   const nav = useNM2Nav(); const view = useLicense(); const [code, setCode] = useState(''); const [tick, setTick] = useState(0);
   const redeem = () => { const r = license.redeemCode(code.trim()); if (r.ok) { nav.notify(`已激活 ${r.tier}`); setCode(''); } else nav.notify(r.reason); setTick(t => t + 1); };
   return <Page><PageHead title="授权与设备" sub="离线验签；只有激活和换设备时才联网登记" />
-    <Section title="当前状态"><SettingRow label="当前等级" value={String(view.tier || 'Free')} /><SettingRow label="授权状态" value={view.licensed ? '已授权' : view.trialExpired ? '试用已到期' : '未激活'} /><SettingRow label="本机标识" help="用于离线授权比对，不会周期上传" value={getInstallId()} /></Section>
-    <Section title="激活码"><View dataSet={nm('form')} style={{ margin: 0, width: '100%' }}><Field label="输入激活码" value={code} onChangeText={setCode} placeholder="NEXTMUSIC-…" /><Button primary title="激活" onPress={redeem} /></View></Section>
+    <Section panel title="当前状态"><SettingRow label="当前等级" value={String(view.tier || 'Free')} /><SettingRow label="授权状态" value={view.licensed ? '已授权' : view.trialExpired ? '试用已到期' : '未激活'} /><SettingRow label="本机标识" help="用于离线授权比对，不会周期上传" value={getInstallId()} /></Section>
+    <Section panel title="激活码"><View dataSet={nm('form')} style={{ margin: 0, width: '100%' }}><Field label="输入激活码" value={code} onChangeText={setCode} placeholder="NEXTMUSIC-…" /><Button primary title="激活" onPress={redeem} /></View></Section>
   </Page>;
 }
 
@@ -677,11 +677,11 @@ export function BackupScreen() {
   };
 
   return <Page><PageHead title="备份与迁移" sub="导出备份与恢复音乐数据" />
-    <Section title="导出备份" note="保存歌单、收藏和设置。可选择是否包含连接资料。">
+    <Section panel title="导出备份" note="保存歌单、收藏和设置。可选择是否包含连接资料。">
       <SettingRow label="包含账号与媒体库连接" help="默认不导出登录令牌、密码与连接资料；勾选后请妥善保存文件。" toggle={includeConn} onToggle={setIncludeConn} />
       <View dataSet={nm('detail-actions')}><Button primary title="导出备份文件" onPress={exportBackup} /></View>
     </Section>
-    <Section title="从文件恢复" note="先检查备份内容，再确认覆盖歌单、收藏与设置。">
+    <Section panel title="从文件恢复" note="先检查备份内容，再确认覆盖歌单、收藏与设置。">
       {Platform.OS === 'web' ? <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onFile} /> : null}
       <View dataSet={nm('detail-actions')}><Button title="选择备份文件" onPress={() => fileRef.current?.click()} /></View>
       {preview ? <Text dataSet={nm('setting-help')}>{preview}</Text> : null}
@@ -694,15 +694,15 @@ export function AboutScreen() {
   const app = useApp(); const nav = useNM2Nav();
   const ver = (globalThis as Record<string, unknown>).__APP_VERSION__ || '1.4.5';
   return <Page><PageHead title="关于 NextMusic" sub="多端统一设计 · Docker Web HD 基线" />
-    <Section title="版本"><SettingRow label="NextMusic HD" value={`Desktop · v${ver} · React Native Web / Electron`} /><SettingRow label="服务器" value={app.base || '访客模式'} /><SettingRow label="界面基线" value="NextMusic-HD-Web / /music/" /></Section>
-    <Section title="说明"><SettingRow label="真实数据" help="推荐、榜单、搜索、播放、收藏、歌单、下载与媒体库均连接现有服务和状态层。" /><SettingRow label="隐私与授权" help="日常纯离线本地验签，无周期心跳；仅激活和换设备进行写操作联网。" /><SettingRow label="快捷键" help="⌘/Ctrl K 搜索 · 空格播放暂停 · Esc 返回或关闭弹层" /></Section>
+    <Section panel title="版本"><SettingRow label="NextMusic HD" value={`Desktop · v${ver} · React Native Web / Electron`} /><SettingRow label="服务器" value={app.base || '访客模式'} /><SettingRow label="界面基线" value="NextMusic-HD-Web / /music/" /></Section>
+    <Section panel title="说明"><SettingRow label="真实数据" help="推荐、榜单、搜索、播放、收藏、歌单、下载与媒体库均连接现有服务和状态层。" /><SettingRow label="隐私与授权" help="日常纯离线本地验签，无周期心跳；仅激活和换设备进行写操作联网。" /><SettingRow label="快捷键" help="⌘/Ctrl K 搜索 · 空格播放暂停 · Esc 返回或关闭弹层" /></Section>
     <View dataSet={nm('detail-actions')}><Button title="使用手册" onPress={() => nav.go('manual')} /><Button title="授权与设备" onPress={() => nav.go('license')} /></View>
   </Page>;
 }
 
 export function ManualScreen() {
   return <Page><PageHead title="使用手册" sub="桌面 HD 快速上手" />
-    <Section title="浏览与播放"><SettingRow label="发现音乐" help="首页提供每日精选和推荐；探索按主题、分类和榜单浏览。" /><SettingRow label="搜索" help="顶栏搜索或 ⌘/Ctrl K 直达；支持歌曲、歌手、专辑三种类型。" /><SettingRow label="播放" help="点击歌曲立即播放；底部播放条控制进度、队列、收藏和专注播放。" /></Section>
-    <Section title="我的音乐"><SettingRow label="收藏" help="无需登录也可本机收藏；登录后自动同步到服务器。" /><SettingRow label="导入歌单" help="我的音乐 → 导入歌单，粘贴支持平台的链接或 ID。" /><SettingRow label="媒体库" help="连接 Navidrome、Emby、Jellyfin、WebDAV 等服务。" /></Section>
+    <Section panel title="浏览与播放"><SettingRow label="发现音乐" help="首页提供每日精选和推荐；探索按主题、分类和榜单浏览。" /><SettingRow label="搜索" help="顶栏搜索或 ⌘/Ctrl K 直达；支持歌曲、歌手、专辑三种类型。" /><SettingRow label="播放" help="点击歌曲立即播放；底部播放条控制进度、队列、收藏和专注播放。" /></Section>
+    <Section panel title="我的音乐"><SettingRow label="收藏" help="无需登录也可本机收藏；登录后自动同步到服务器。" /><SettingRow label="导入歌单" help="我的音乐 → 导入歌单，粘贴支持平台的链接或 ID。" /><SettingRow label="媒体库" help="连接 Navidrome、Emby、Jellyfin、WebDAV 等服务。" /></Section>
   </Page>;
 }

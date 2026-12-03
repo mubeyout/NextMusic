@@ -78,10 +78,11 @@ export function PageHead({ title, sub, right }: { title: string; sub?: string; r
   </View>;
 }
 
-export function Section({ title, note, more, onMore, children }: {
-  title: string; note?: string; more?: string; onMore?: () => void; children: React.ReactNode;
+export function Section({ title, note, more, onMore, panel, children }: {
+  title: string; note?: string; more?: string; onMore?: () => void; panel?: boolean; children: React.ReactNode;
 }) {
-  return <View dataSet={nm('section')}>
+  // panel:设置类页面把分组做成卡片,标题在卡内,避免整页无边界的长列表
+  return <View dataSet={panel ? nm('section', 'panel') : nm('section')}>
     <View dataSet={nm('section-head')}>
       <Text dataSet={nm('section-title')}>{title}</Text>
       {note ? <Text dataSet={nm('section-note')}>{note}</Text> : null}
