@@ -13,7 +13,8 @@ import { lxapi } from '../services/lxapi';
 import type { SongItem } from '../services/server';
 import { usePlayer } from '../state/PlayerProvider';
 import { license, useLicense, getInstallId } from '../services/license';
-import { subscribeFx, fxSnapshot, setEQ, resetEQ, applyFxPreset, FX_FREQ_LABELS, FX_DEFAULT_PRESETS, applySoundMode, currentSoundMode, SOUND_MODES, setReverb, setReverbGain, setFxPitch, resetFxPitch, setPanner, setViper, FX_REVERB_OPTIONS, AUTOEQ_MODELS } from '../services/soundfx';
+import { subscribeFx, fxSnapshot, setEQ, resetEQ, applyFxPreset, FX_FREQ_LABELS, FX_DEFAULT_PRESETS, applySoundMode, currentSoundMode, SOUND_MODES, setReverb, setReverbGain, setFxPitch, resetFxPitch, setPanner, setViper, FX_REVERB_OPTIONS, AUTOEQ_MODELS, setFxEnabled, saveNewPreset } from '../services/soundfx';
+import { BUY_LINKS } from '../services/benefits';
 import { dlna, googleCast, airplay } from '../services/audioroute';
 
 type CastKind = 'dlna' | 'cast' | 'airplay';
@@ -174,33 +175,12 @@ function LocalServerSection() {
 
 export function ServerScreen() {
   const app = useApp(); const nav = useNM2Nav();
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [avatarBusy, setAvatarBusy] = useState(false);
-  const [avatarBroken, setAvatarBroken] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [adminBusy, setAdminBusy] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const logoutTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const hostOf = (b: string | null) => (b || '').replace(/^https?:\/\//, '').split('/')[0] || '未连接';
-  const avatarUri = resolveAvatar(app.avatar, app.base, app.token);
-  const initial = (app.username || 'M').slice(0, 1).toUpperCase();
-
-  const openPicker = () => { if (!app.token) return nav.go('login'); fileRef.current?.click(); };
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-    if (f.size > 1024 * 1024) return nav.notify('头像不能超过 1 MB');
-    let dataUrl: string;
-    try { dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('读取图片失败')); r.readAsDataURL(f); }); }
-    catch (err) { return nav.notify((err as Error)?.message || '读取图片失败'); }
-    setAvatarBusy(true); setAvatarBroken(false);
-    try { const r = await api.uploadAvatar(dataUrl); if (!r.success) throw new Error(r.message || '上传失败'); app.setAvatar(r.avatarUrl || '/api/user/avatar?t=' + Date.now()); nav.notify('头像已更新'); }
-    catch (err) { nav.notify((err as Error)?.message || '头像上传失败'); } finally { setAvatarBusy(false); }
-  };
-  const removeAvatar = async () => {
-    try { await api.deleteAvatar(); app.setAvatar(null); setAvatarBroken(false); nav.notify('头像已移除'); }
-    catch { nav.notify('头像移除失败'); }
-  };
 
   const refreshSync = async () => {
     setSyncBusy(true);
@@ -229,23 +209,18 @@ export function ServerScreen() {
 
   return <Page><PageHead title="服务器与账号" sub="登录、同步与服务器连接" />
     {app.token ? <>
-      <View dataSet={nm('server-hero')}>
-        <Press name="server-avatar" onPress={openPicker} label="更换头像"
-          style={{ width: 72, height: 72, borderRadius: 50, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--nm2-surface2, var(--nm2-elev))' }}>
-          {avatarUri && !avatarBroken
-            ? <Image source={{ uri: avatarUri }} style={{ width: 72, height: 72 }} onError={() => setAvatarBroken(true)} />
-            : <Text style={{ fontSize: 28, color: '#b3b3b3' }}>{initial}</Text>}
-        </Press>
-        <View dataSet={nm('server-hero-info')}>
+      <View dataSet={nm('server-hero-card')}>
+        <View dataSet={nm('server-hero-icon')}><Icon name="server" size={22} color="#b3b3b3" /></View>
+        <View dataSet={nm('server-hero-body')}>
           <Text dataSet={nm('server-hero-name')}>{app.username || '已登录'}</Text>
-          <Text dataSet={nm('server-status', 'on')}><Icon name="check" size={15} color="var(--nm2-brand)" />已连接</Text>
-          <Text dataSet={nm('server-hero-host')}>{hostOf(app.base)}</Text>
+          <Text dataSet={nm('server-hero-desc')}>已连接 {hostOf(app.base)} · 歌单、我喜欢的与媒体库配置多端实时同步。</Text>
         </View>
       </View>
 
       <View dataSet={nm('ux-group')}>
+        <View dataSet={nm('set')}><Text dataSet={nm('k')}>当前账号</Text><Text dataSet={nm('v')}>{app.username || '已登录'}</Text></View>
         <View dataSet={nm('set')}><Text dataSet={nm('k')}>服务器地址</Text><Text dataSet={nm('v')}>{hostOf(app.base)}</Text></View>
-        <View dataSet={nm('set')}><Text dataSet={nm('k')}>同步范围</Text><Text dataSet={nm('v')}>歌单 · 我喜欢的 · 收藏歌手/专辑 · 播放设置 · 第三方媒体库配置</Text></View>
+        <View dataSet={nm('set')}><Text dataSet={nm('k')}>同步内容</Text><Text dataSet={nm('v')}>收藏 · 歌单 · 播放设置</Text></View>
         <View dataSet={nm('set')}><Text dataSet={nm('k')}>本机数据</Text><Text dataSet={nm('v')}>收藏 · 播放队列 · 外观设置保存在本机</Text></View>
       </View>
 
@@ -253,12 +228,11 @@ export function ServerScreen() {
         <Button title={syncBusy ? '同步中…' : '刷新同步'} onPress={refreshSync} disabled={syncBusy} />
         <Button primary title="切换账号" onPress={() => app.setAuth(null, null)} />
         <Button danger title={confirmLogout ? '确认退出？' : '退出账号'} onPress={logout} />
-        <Button title="打开后台管理 ↗" onPress={openAdmin} disabled={adminBusy} />
+        <Button title="打开后台管理" onPress={openAdmin} disabled={adminBusy} />
       </View>
-      {app.avatar ? <Press name="text-btn" onPress={removeAvatar} label="移除头像"><Text dataSet={nm('text-btn-text')}>移除头像</Text></Press> : null}
 
       <LocalServerSection />
-      {app.base ? <Button danger title="移除服务器并清除同步数据" onPress={() => { app.disconnectServer(); nav.notify('已切换为本机模式'); }} /> : null}
+      {app.base ? <View dataSet={nm('detail-actions')}><Button danger title="移除服务器并清除同步数据" onPress={() => { app.disconnectServer(); nav.notify('已切换为本机模式'); }} /></View> : null}
     </> : (<>
       <View dataSet={nm('server-hero-card')}>
         <View dataSet={nm('server-hero-icon')}><Icon name="server" size={22} color="#b3b3b3" /></View>
@@ -327,7 +301,7 @@ function SourceRow(props: {
 }
 
 export function SourcesScreen() {
-  const nav = useNM2Nav(); const app = useApp();
+  const nav = useNM2Nav(); const app = useApp(); const s = useSettings();
   const [serverList, setServerList] = useState<ServerSource[]>([]);
   const [list, setList] = useState<CustomSource[]>(loadSources());
   const [url, setUrl] = useState(''); const [busy, setBusy] = useState(false);
@@ -381,12 +355,19 @@ export function SourcesScreen() {
 
   return <Page><PageHead title="音源管理" />
     <View dataSet={nm('source-panel')}>
-      <View dataSet={nm('source-panel-head')}><Text dataSet={nm('source-panel-title')}>服务器音源</Text><Text dataSet={nm('source-panel-hint')}>登录后可见</Text></View>
+      <View dataSet={nm('source-panel-head')}><Text dataSet={nm('source-panel-title')}>服务器音源</Text><Text dataSet={nm('source-panel-hint')}>{app.token ? '由后台维护' : '登录后可见'}</Text></View>
       {!app.token
         ? <View dataSet={nm('source-panel-body')}>
           <Text dataSet={nm('source-panel-desc')}>登录服务器账号后，这里会显示后台维护的音源。<Press name="inline-link" onPress={() => nav.go('login')} label="去登录"><Text dataSet={nm('inline-link-text')}> 去登录 ›</Text></Press></Text>
         </View>
         : <View dataSet={nm('source-panel-body')}>
+          <View dataSet={nm('source-master')}>
+            <View dataSet={nm('source-master-copy')}>
+              <Text dataSet={nm('source-master-title')}>启用服务器音源</Text>
+              <Text dataSet={nm('source-master-help')}>关闭后本机播放只用自定义音源解析，服务器音源保留不删。</Text>
+            </View>
+            <Toggle value={s.enableServerSources !== false} onChange={v => { settings.set('enableServerSources', v); nav.notify(v ? '服务器音源已启用' : '服务器音源已停用'); }} />
+          </View>
           {serverList.length ? serverList.map(s => <SourceRow key={s.id} readOnly
             name={s.name} version={s.version} chips={s.channels || []}
             state={s.enabled ? { label: '已启用', cls: 'ok' } : { label: '已停用', cls: 'fail' }}
@@ -429,19 +410,32 @@ export function SourcesScreen() {
 
 export function DownloadsScreen() {
   const nav = useNM2Nav(); const { playSong, current } = usePlayer(); const [tick, setTick] = useState(0); const s = useSettings();
+  const { token } = useApp();
   const [tab, setTab] = useState<'done' | 'active' | 'failed'>('done');
   useEffect(() => subscribeDownloads(() => setTick(t => t + 1)), []);
   useEffect(() => { const pending = nav.route.params?.pending as SongItem[] | undefined; if (pending?.length) { const p = isWebServerMode() ? webDownloadToServer(pending) : webDownloadLocal(pending); p.then(r => nav.notify(`下载完成 ${r.ok} 首${r.fail ? `，失败 ${r.fail} 首` : ''}`)).catch(e => nav.notify((e as Error)?.message || '下载失败')); nav.go('downloads'); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const recs = downloads.all(); const fails = downloadFails(); const active = activeCount();
-  return <Page><PageHead title="下载与缓存" sub={`${recs.length} 首已完成 · ${fmtBytes(downloads.totalBytes())}`} />
-    <Pills items={[{ key: 'done', label: '已完成' }, { key: 'active', label: '下载中' }, { key: 'failed', label: '失败记录' }]} value={tab} onChange={v => setTab(v as 'done' | 'active' | 'failed')} />
-    {tab === 'done'
-      ? <Section panel title="已完成">{recs.length ? <SongList songs={recs.map(r => r.song)} current={current} onPlay={playSong} onMore={nav.songMenu} /> : <Empty title="还没有下载记录" sub="在歌曲菜单或歌单详情中开始下载" />}</Section>
-      : tab === 'active'
-        ? <Section panel title="下载中"><Empty title={active ? `${active} 个任务正在下载` : '当前没有正在下载的任务'} sub="下载中的任务会在这里显示进度" /></Section>
-        : fails.length
-          ? <Section panel title="失败记录">{fails.map(f => <SettingRow key={f.key} label={f.name} help={f.err} value={new Date(f.at).toLocaleString()} />)}<View dataSet={nm('detail-actions')}><Button title="重试可恢复任务" onPress={() => { const r = retryFails(); nav.notify(`已重新加入 ${r.retried} 个任务`); }} /><Button danger title="清空失败记录" onPress={() => { clearFails(); setTick(t => t + 1); }} /></View></Section>
-          : <Section panel title="失败记录"><Empty title="没有失败记录" sub="下载失败的任务会在这里列出" /></Section>}
+  const cache = useAsync(async () => (token ? api.cacheStats().catch(() => ({ totalSize: 0, fileCount: 0 })) : { totalSize: 0, fileCount: 0 }), [token, tick], { totalSize: 0, fileCount: 0 });
+  return <Page><PageHead title="下载与缓存" />
+    <Section panel title="服务器缓存" note={token ? '播放时自动缓存到服务器，减少重复取链与歌词请求。' : '登录服务器账号后，可设置播放自动缓存、优先命中缓存与歌词缓存。'}>
+      {!token
+        ? <View dataSet={nm('detail-actions')}><Press name="text-btn" onPress={() => nav.go('login')}><Text dataSet={nm('text-btn-text')}>去登录 ›</Text></Press></View>
+        : CACHE_BOOL.map(([key, label, help]) => <SettingRow key={key} label={label} help={help} toggle={!!s[key]} onToggle={v => settings.set(key, v as never)} />)}
+    </Section>
+
+    <Section panel title="本机缓存">
+      <SettingRow label="链接缓存" help="链接缓存=本次打开期间复用取链地址，切歌零等待；桌面端只缓存取链地址，不落音频文件。" toggle={s.enableSongUrlCache !== false} onToggle={v => settings.set('enableSongUrlCache', v)} />
+    </Section>
+
+    <Section panel title="云曲库缓存">
+      <SettingRow label="已缓存" value={`${cache.data.fileCount} 首`} />
+      <SettingRow label="占用空间" value={fmtBytes(cache.data.totalSize)} />
+      <SettingRow label="管理" value={token ? '在云曲库中管理' : '登录后可用'} onPress={() => nav.go(token ? 'cloud' : 'login')} />
+      <View dataSet={nm('detail-actions')}>
+        <Button title="清理云曲库缓存" onPress={async () => { try { await api.cacheClear(); nav.notify('云曲库缓存已清理'); cache.reload?.(); } catch (e) { nav.notify((e as Error)?.message || '清理失败'); } }} />
+      </View>
+    </Section>
+
     <Section panel title="下载偏好">
       <SettingRow label="下载音质" value={QUALITY_LABEL[s.downloadQuality]} />
       <View dataSet={nm('pills')}>{(['128k', '320k', 'flac'] as Quality[]).map(q => <Press key={q} name="pill" active={s.downloadQuality === q} onPress={() => settings.set('downloadQuality', q)}><Text dataSet={nm('pill-text')}>{QUALITY_LABEL[q]}</Text></Press>)}</View>
@@ -449,8 +443,17 @@ export function DownloadsScreen() {
       <View dataSet={nm('pills')}>{[1, 2, 3, 4, 5].map(n => <Press key={n} name="pill" active={s.maxConcurrent === n} onPress={() => settings.set('maxConcurrent', n)}><Text dataSet={nm('pill-text')}>{`${n} 项`}</Text></Press>)}</View>
       <SettingRow label="本机保存位置" help="桌面端下载文件保存到本机下载目录。" value={s.downloadDir === 'custom' ? '自选目录' : '系统音乐目录'} />
     </Section>
-    <Section panel title="缓存" note="缓存可减少重复取链与下载。">{CACHE_BOOL.map(([key, label, help]) => <SettingRow key={key} label={label} help={help} toggle={!!s[key]} onToggle={v => settings.set(key, v as never)} />)}</Section>
-    <Section panel title="任务"><Button danger title="清空全部下载记录" onPress={() => { downloads.clearAll(); setTick(t => t + 1); nav.notify('下载记录已清空'); }} /></Section>
+
+    <Section panel title="下载任务" actions={<Pills items={[{ key: 'done', label: '已完成' }, { key: 'active', label: '下载中' }, { key: 'failed', label: '失败记录' }]} value={tab} onChange={v => setTab(v as 'done' | 'active' | 'failed')} />}>
+      {tab === 'done'
+        ? (recs.length ? <SongList songs={recs.map(r => r.song)} current={current} onPlay={playSong} onMore={nav.songMenu} /> : <Empty title="暂无下载任务" sub="播放器中长按歌曲 → 加入下载" />)
+        : tab === 'active'
+          ? <Empty title={active ? `${active} 个任务正在下载` : '暂无下载任务'} sub={active ? '下载中的任务会在这里显示进度' : '播放器中长按歌曲 → 加入下载'} />
+          : (fails.length
+            ? <>{fails.map(f => <SettingRow key={f.key} label={f.name} help={f.err} value={new Date(f.at).toLocaleString()} />)}<View dataSet={nm('detail-actions')}><Button title="重试可恢复任务" onPress={() => { const r = retryFails(); nav.notify(`已重新加入 ${r.retried} 个任务`); }} /><Button danger title="清空失败记录" onPress={() => { clearFails(); setTick(t => t + 1); }} /></View></>
+            : <Empty title="没有失败记录" sub="下载失败的任务会在这里列出" />)}
+      <View dataSet={nm('detail-actions')}><Button danger title="清空全部下载记录" onPress={() => { downloads.clearAll(); setTick(t => t + 1); nav.notify('下载记录已清空'); }} /></View>
+    </Section>
   </Page>;
 }
 
@@ -459,61 +462,131 @@ const BASS_MODES: { id: number; label: string }[] = [
 ];
 const PITCH_STEPS = [0.8, 1.0, 1.2, 1.5];
 
+const FX_BANDS = FX_FREQ_LABELS;
+
+function NumStepper({ display, onMinus, onPlus }: { display: string; onMinus: () => void; onPlus: () => void }) {
+  return <View dataSet={nm('num-stepper')}>
+    <Press name="num-btn" onPress={onMinus}><Text dataSet={nm('num-btn-text')}>−</Text></Press>
+    <Text dataSet={nm('num-value')}>{display}</Text>
+    <Press name="num-btn" onPress={onPlus}><Text dataSet={nm('num-btn-text')}>+</Text></Press>
+  </View>;
+}
+
+function NumRow({ label, help, display, onMinus, onPlus }: { label: string; help?: string; display: string; onMinus: () => void; onPlus: () => void }) {
+  return <View dataSet={nm('setting-row')}>
+    <View dataSet={nm('setting-copy')}>
+      <Text dataSet={nm('setting-label')}>{label}</Text>
+      {help ? <Text dataSet={nm('setting-help')}>{help}</Text> : null}
+    </View>
+    <NumStepper display={display} onMinus={onMinus} onPlus={onPlus} />
+  </View>;
+}
+
+function FxBand({ index, value, onChange }: { index: number; value: number; onChange: (v: number) => void }) {
+  const pct = (value + 12) / 24;
+  const apply = (y: number) => { const v = Math.round((12 - (Math.max(0, Math.min(168, y)) / 168) * 24) * 10) / 10; onChange(Math.max(-12, Math.min(12, v))); };
+  return <View dataSet={nm('fx-band')}>
+    <Text dataSet={nm('fx-band-value')}>{value > 0 ? `+${value}` : value} dB</Text>
+    <View dataSet={nm('fx-band-track')}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderGrant={(e: any) => apply(e.nativeEvent.locationY)}
+      onResponderMove={(e: any) => apply(e.nativeEvent.locationY)}>
+      <View dataSet={nm('fx-band-fill')} style={{ height: `${Math.max(0, Math.min(100, pct * 100))}%` }} />
+      <View dataSet={nm('fx-band-knob')} style={{ bottom: `${Math.max(0, Math.min(100, pct * 100))}%` }} />
+    </View>
+    <Text dataSet={nm('fx-band-freq')}>{FX_FREQ_LABELS[index]}</Text>
+  </View>;
+}
+
 export function FxScreen() {
   const nav = useNM2Nav(); const [tick, setTick] = useState(0);
+  const [openAdv, setOpenAdv] = useState(false);
   useEffect(() => subscribeFx(() => setTick(t => t + 1)), []);
   const fx = fxSnapshot();
   const { pitch, panner, reverb, viper } = fx.settings;
+  const on = fx.enabled !== false;
+  const step = (cur: number, stepAmt: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round((cur + stepAmt) * 100) / 100));
 
-  const step = (cur: number, step: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round((cur + step) * 100) / 100));
-  const stepper = (onStep: (v: number) => void, cur: number, stepAmt: number, min: number, max: number) => (
-    <View dataSet={nm('detail-actions')}>
-      <Button title="−" onPress={() => onStep(step(cur, -stepAmt, min, max))} />
-      <Button title="+" onPress={() => onStep(step(cur, stepAmt, min, max))} />
+  return <Page><PageHead title="均衡器与音效" sub="听感模式、均衡器与空间音效" />
+    <View dataSet={nm('fx-master')}>
+      <Text dataSet={nm('fx-master-text')}>音效参数保存在当前设备。</Text>
+      <View dataSet={nm('fx-master-right')}>
+        <Text dataSet={nm('fx-master-label')}>音效总开关</Text>
+        <Toggle value={on} onChange={v => { setFxEnabled(v); nav.notify(v ? '音效已开启' : '音效已关闭'); }} />
+      </View>
     </View>
-  );
 
-  return <Page><PageHead title="均衡器与音效" sub="听感模式、均衡器与空间音效" right={<Button title="重置 EQ" onPress={() => { resetEQ(); nav.notify('已重置均衡器'); }} />} />
-    <Section panel title="听感模式"><Pills items={SOUND_MODES.map(m => ({ key: m.id, label: m.name }))} value={currentSoundMode()} onChange={v => applySoundMode(v as any)} /></Section>
-
-    <Section panel title="均衡器预设"><Pills items={FX_DEFAULT_PRESETS.map(p => p.name)} value={fx.activePresetName || ''} onChange={v => applyFxPreset(v)} /></Section>
-    <Section panel title="十段均衡器" note="-12 dB ～ +12 dB"><Grid variant="six">{fx.settings.eq.map((value, i) => <View key={i} dataSet={nm('media-entry')} style={{ minHeight: 150, padding: 14, alignItems: 'center' }}><Text dataSet={nm('setting-label')}>{FX_FREQ_LABELS[i]}</Text><Text dataSet={nm('media-entry-title')} style={{ fontSize: 22 }}>{value > 0 ? '+' : ''}{value.toFixed(1)}</Text><View dataSet={nm('detail-actions')}><Button title="−" onPress={() => setEQ(i, Math.max(-12, value - .5))} /><Button title="+" onPress={() => setEQ(i, Math.min(12, value + .5))} /></View></View>)}</Grid></Section>
-
-    <Section panel title="空间与混响" note="选择环境后，再调整原声与混响比例。">
-      <Pills items={FX_REVERB_OPTIONS.map(r => ({ key: r.id, label: r.name }))} value={reverb.id} onChange={v => setReverb(v)} />
-      <SettingRow label="原声增益" help="干声比例" value={`${reverb.mainGain.toFixed(1)}×`} />
-      {stepper(v => setReverbGain('main', v), reverb.mainGain, .1, 0, 3)}
-      <SettingRow label="混响增益" help="湿声比例" value={`${reverb.sendGain.toFixed(1)}×`} />
-      {stepper(v => setReverbGain('send', v), reverb.sendGain, .1, 0, 3)}
+    <Section panel title="听感模式">
+      <Pills items={SOUND_MODES.map(m => ({ key: m.id, label: m.name }))} value={currentSoundMode()} onChange={v => applySoundMode(v as any)} />
     </Section>
 
-    <Section panel title="音调" note="改变音高；1.00× 为原始音调。">
-      <Pills items={PITCH_STEPS.map(p => ({ key: String(p), label: `${p.toFixed(2)}×` }))} value={String(pitch)} onChange={v => setFxPitch(Number(v))} />
-      <View dataSet={nm('detail-actions')}><Button title="恢复原始音调" onPress={resetFxPitch} /></View>
+    <Section panel title="均衡器 · 10 段 / ±12 dB"
+      actions={<>
+        <Press name="text-btn" onPress={() => { resetEQ(); nav.notify('已归零'); }}><Text dataSet={nm('text-btn-text')}>归零</Text></Press>
+        <Button title="+ 存为预设" onPress={() => { const n = saveNewPreset(`自定义 ${fx.customPresets.length + 1}`); nav.notify(n ? `已存为预设：${n}` : '预设保存失败'); }} />
+      </>}>
+      <View dataSet={nm('pills')}>{FX_DEFAULT_PRESETS.map(p => <Press key={p.name} name="pill" active={fx.activePresetName === p.name} onPress={() => applyFxPreset(p.name)}><Text dataSet={nm('pill-text')}>{p.name}</Text></Press>)}</View>
+      <View dataSet={nm('fx-eq')}>{fx.settings.eq.map((v, i) => <FxBand key={i} index={i} value={v} onChange={val => setEQ(i, val)} />)}</View>
     </Section>
 
-    <Section panel title="立体环绕" note="耳机收听时更容易分辨左右声像的移动。">
-      <SettingRow label="启用环绕" toggle={panner.enable} onToggle={v => setPanner({ enable: v })} />
-      <SettingRow label="移动速度" value={`${panner.speed}`} />
-      {stepper(v => setPanner({ speed: v }), panner.speed, 1, 1, 50)}
-      <SettingRow label="空间距离" value={`${panner.distance}`} />
-      {stepper(v => setPanner({ distance: v }), panner.distance, 1, 1, 30)}
-    </Section>
+    <View dataSet={nm('fx-adv')}>
+      <Press name="fx-adv-head" onPress={() => setOpenAdv(o => !o)}>
+        <View dataSet={nm('fx-adv-copy')}>
+          <Text dataSet={nm('fx-adv-title')}>高级调音</Text>
+          <View dataSet={nm('pro-badge')}><Text dataSet={nm('pro-badge-text')}>Pro</Text></View>
+          <Text dataSet={nm('fx-adv-sub')}>均衡器、混响、环绕、VIPER 与耳机校正</Text>
+        </View>
+        <View dataSet={nm('fx-adv-chev')} style={{ transform: [{ rotate: openAdv ? '90deg' : '0deg' }] }}><Icon name="chevronright" size={16} color="#989898" /></View>
+      </Press>
+      {openAdv ? <View dataSet={nm('fx-adv-body')}>
+        <View dataSet={nm('fx-sub')}>
+          <Text dataSet={nm('fx-sub-title')}>空间与混响</Text>
+          <Text dataSet={nm('fx-sub-note')}>选择环境后，再调整原声与混响比例。</Text>
+          <Pills items={FX_REVERB_OPTIONS.map(r => ({ key: r.id, label: r.name }))} value={reverb.id} onChange={v => setReverb(v)} />
+          <NumRow label="原声增益" help="干声比例" display={`${reverb.mainGain.toFixed(1)}×`}
+            onMinus={() => setReverbGain('main', step(reverb.mainGain, -.1, 0, 3))} onPlus={() => setReverbGain('main', step(reverb.mainGain, .1, 0, 3))} />
+          <NumRow label="混响增益" help="湿声比例" display={`${reverb.sendGain.toFixed(1)}×`}
+            onMinus={() => setReverbGain('send', step(reverb.sendGain, -.1, 0, 3))} onPlus={() => setReverbGain('send', step(reverb.sendGain, .1, 0, 3))} />
+        </View>
 
-    <Section panel title="声音增强" note="按需启用，减少多种增强同时叠加。">
-      <Pills items={BASS_MODES.map(b => ({ key: String(b.id), label: b.label }))} value={String(viper.bassMode)} onChange={v => setViper({ bassMode: Number(v) as 0 | 1 | 2 | 3 })} />
-      <SettingRow label="增强强度" value={`${Math.round(viper.bassLevel * 100)}%`} />
-      {stepper(v => setViper({ bassLevel: v }), viper.bassLevel, .05, 0, 1)}
-      <SettingRow label="动态细节" toggle={viper.dcvEnable} onToggle={v => setViper({ dcvEnable: v })} />
-      <SettingRow label="耳机声场矫正" toggle={viper.cureEnable} onToggle={v => setViper({ cureEnable: v })} />
-      <SettingRow label="响度补偿" toggle={viper.loudnessEnable} onToggle={v => setViper({ loudnessEnable: v })} />
-      <SettingRow label="限幅保护" toggle={viper.limiterEnable} onToggle={v => setViper({ limiterEnable: v })} />
-    </Section>
+        <View dataSet={nm('fx-sub')}>
+          <Text dataSet={nm('fx-sub-title')}>音调</Text>
+          <Text dataSet={nm('fx-sub-note')}>改变音高；1.00× 为原始音调。</Text>
+          <Pills items={PITCH_STEPS.map(p => ({ key: String(p), label: `${p.toFixed(2)}×` }))} value={String(pitch)} onChange={v => setFxPitch(Number(v))} />
+          <View dataSet={nm('detail-actions')}><Button title="恢复原始音调" onPress={resetFxPitch} /></View>
+        </View>
 
-    <Section panel title="耳机校正" note="选择实际佩戴的耳机型号，应用内置测量校正。">
-      <Pills items={[{ key: '', label: '关闭' }, ...AUTOEQ_MODELS.map(m => ({ key: m, label: m }))]} value={viper.autoeqName} onChange={v => setViper({ autoeqName: v, autoeqOn: !!v })} />
-      <SettingRow label="启用耳机校正" help="需先选择耳机型号" toggle={viper.autoeqOn} onToggle={v => { if (v && !viper.autoeqName) { nav.notify('请先选择耳机型号'); return; } setViper({ autoeqOn: v }); }} />
-    </Section>
+        <View dataSet={nm('fx-sub')}>
+          <Text dataSet={nm('fx-sub-title')}>立体环绕</Text>
+          <Text dataSet={nm('fx-sub-note')}>耳机收听时更容易分辨左右声像的移动。</Text>
+          <SettingRow label="启用环绕" toggle={panner.enable} onToggle={v => setPanner({ enable: v })} />
+          <NumRow label="移动速度" help="1–50" display={`${panner.speed}`}
+            onMinus={() => setPanner({ speed: step(panner.speed, -1, 1, 50) })} onPlus={() => setPanner({ speed: step(panner.speed, 1, 1, 50) })} />
+          <NumRow label="空间距离" help="1–30" display={`${panner.distance}`}
+            onMinus={() => setPanner({ distance: step(panner.distance, -1, 1, 30) })} onPlus={() => setPanner({ distance: step(panner.distance, 1, 1, 30) })} />
+        </View>
+
+        <View dataSet={nm('fx-sub')}>
+          <Text dataSet={nm('fx-sub-title')}>声音增强</Text>
+          <Text dataSet={nm('fx-sub-note')}>按需启用，减少多种增强同时叠加。</Text>
+          <Pills items={BASS_MODES.map(b => ({ key: String(b.id), label: b.label }))} value={String(viper.bassMode)} onChange={v => setViper({ bassMode: Number(v) as 0 | 1 | 2 | 3 })} />
+          <NumRow label="增强强度" help="0–100%" display={`${Math.round(viper.bassLevel * 100)}%`}
+            onMinus={() => setViper({ bassLevel: step(viper.bassLevel, -.05, 0, 1) })} onPlus={() => setViper({ bassLevel: step(viper.bassLevel, .05, 0, 1) })} />
+          <SettingRow label="动态细节" toggle={viper.dcvEnable} onToggle={v => setViper({ dcvEnable: v })} />
+          <SettingRow label="耳机声场矫正" toggle={viper.cureEnable} onToggle={v => setViper({ cureEnable: v })} />
+          <SettingRow label="响度补偿" toggle={viper.loudnessEnable} onToggle={v => setViper({ loudnessEnable: v })} />
+          <SettingRow label="限幅保护" toggle={viper.limiterEnable} onToggle={v => setViper({ limiterEnable: v })} />
+        </View>
+
+        <View dataSet={nm('fx-sub')}>
+          <Text dataSet={nm('fx-sub-title')}>耳机校正</Text>
+          <Text dataSet={nm('fx-sub-note')}>选择实际佩戴的耳机型号，应用内置测量校正。</Text>
+          <Pills items={[{ key: '', label: '关闭' }, ...AUTOEQ_MODELS.map(m => ({ key: m, label: m }))]} value={viper.autoeqName} onChange={v => setViper({ autoeqName: v, autoeqOn: !!v })} />
+          <SettingRow label="启用耳机校正" help="需先选择耳机型号" toggle={viper.autoeqOn} onToggle={v => { if (v && !viper.autoeqName) { nav.notify('请先选择耳机型号'); return; } setViper({ autoeqOn: v }); }} />
+        </View>
+      </View> : null}
+    </View>
   </Page>;
 }
 
@@ -609,12 +682,71 @@ export function CommentsScreen() {
   </Page>;
 }
 
+const FREE_BENEFITS = ['本地播放', '本机音源', '基础歌单', '基础音效预设', '基础歌词', '单曲离线'];
+const PRO_BENEFITS = ['自定义 EQ + 空间音效', '逐字双语歌词', 'WebDAV 备份', '批量离线 + 预缓存', '播放进度漫游', '主题全套', 'TV 打包', '车机互联', '家庭共享歌单', 'API · Webhook 接入', '商用授权', '优先支持'];
+const PLANS: { key: string; name: string; price: string; unit: string; note: string; plats: string[]; link: string; primary?: boolean }[] = [
+  { key: 'free', name: '免费版', price: '免费', unit: '', note: '基础听歌永久免费，适合只想本地播放与简单管理的用户。', plats: ['手机', '桌面', 'Web'], link: '' },
+  { key: 'pro', name: 'Pro 个人终身版', price: '¥29.9', unit: '买断', note: '解锁全部 Pro 能力，一次买断、终身使用，含后续大版本更新。', plats: ['手机', '桌面', '平板大屏', '电视', '车机', 'Web'], link: BUY_LINKS.pro, primary: true },
+  { key: 'family', name: 'Pro 家庭终身版', price: '¥119.0', unit: '买断', note: 'Pro 全能力 + 家庭共享歌单与成员额度，适合一家人共用。', plats: ['手机', '桌面', '平板大屏', '电视', '车机', 'Web'], link: BUY_LINKS.family },
+  { key: 'biz', name: 'Pro 商业版', price: '¥299.9', unit: '买断', note: '含商用授权、门店/场地播放许可与优先支持。', plats: ['手机', '桌面', '平板大屏', '电视', '车机', 'Web'], link: BUY_LINKS.pro },
+];
+
 export function LicenseScreen() {
-  const nav = useNM2Nav(); const view = useLicense(); const [code, setCode] = useState(''); const [tick, setTick] = useState(0);
+  const nav = useNM2Nav(); const app = useApp(); const view = useLicense(); const [code, setCode] = useState('');
+  const [tick, setTick] = useState(0);
   const redeem = () => { const r = license.redeemCode(code.trim()); if (r.ok) { nav.notify(`已激活 ${r.tier}`); setCode(''); } else nav.notify(r.reason); setTick(t => t + 1); };
-  return <Page><PageHead title="授权与设备" sub="离线验签；只有激活和换设备时才联网登记" />
-    <Section panel title="当前状态"><SettingRow label="当前等级" value={String(view.tier || 'Free')} /><SettingRow label="授权状态" value={view.licensed ? '已授权' : view.trialExpired ? '试用已到期' : '未激活'} /><SettingRow label="本机标识" help="用于离线授权比对，不会周期上传" value={getInstallId()} /></Section>
-    <Section panel title="激活码"><View dataSet={nm('form')} style={{ margin: 0, width: '100%' }}><Field label="输入激活码" value={code} onChangeText={setCode} placeholder="NEXTMUSIC-…" /><Button primary title="激活" onPress={redeem} /></View></Section>
+  const buy = (url: string) => { if (!url) return; if (Platform.OS === 'web') window.open(url, '_blank', 'noopener'); };
+  const tierName = view.licensed ? `${String(view.tier)} 会员` : (app.token ? `${app.username || '账号'} · 免费版` : '访客 · 免费版');
+  return <Page><PageHead title="会员中心" />
+    <Text dataSet={nm('member-note')}>会员仅用于解锁 Pro 功能，基础听歌永久免费；下方功能权益与套餐无需登录即可浏览。</Text>
+
+    <Section panel title="我的会员">
+      <View dataSet={nm('member-card')}>
+        <View dataSet={nm('member-card-copy')}>
+          <Text dataSet={nm('member-card-title')}>{tierName}</Text>
+          <Text dataSet={nm('member-card-desc')}>{view.licensed ? '已在本机完成离线授权，设备绑定与吊销名单在内嵌服务中比对。' : (app.token ? '当前账号已登录；本机授权采用离线验签，设备绑定名单内嵌后端比对。' : '登录账号后可同步授权状态；激活码可直接在下方输入。')}</Text>
+        </View>
+        {!app.token ? <Button primary title="登录账号" onPress={() => nav.go('login')} /> : null}
+      </View>
+      <SettingRow label="授权状态" value={view.licensed ? '已授权' : view.trialExpired ? '试用已到期' : '未激活'} />
+      <SettingRow label="本机标识" help="用于离线授权比对，不会周期上传" value={getInstallId()} />
+    </Section>
+
+    <Section panel title="功能权益">
+      <View dataSet={nm('benefit-grid')}>
+        <View dataSet={nm('benefit-card')}>
+          <Text dataSet={nm('benefit-title')}>免费基础</Text>
+          <View dataSet={nm('chip-wrap')}>{FREE_BENEFITS.map(b => <View key={b} dataSet={nm('chip')}><Text dataSet={nm('chip-text')}>{b}</Text></View>)}</View>
+        </View>
+        <View dataSet={nm('benefit-card')}>
+          <View dataSet={nm('fx-adv-titlerow')}>
+            <Text dataSet={nm('benefit-title')}>Pro 解锁</Text>
+            <View dataSet={nm('pro-badge')}><Text dataSet={nm('pro-badge-text')}>PRO</Text></View>
+          </View>
+          <View dataSet={nm('chip-wrap')}>{PRO_BENEFITS.map(b => <View key={b} dataSet={nm('chip')}><Text dataSet={nm('chip-text')}>{b}</Text></View>)}</View>
+        </View>
+      </View>
+    </Section>
+
+    <Section panel title="套餐对比">
+      <View dataSet={nm('plan-grid')}>
+        {PLANS.map(p => <View key={p.key} dataSet={nm('plan-card')} style={p.primary ? { borderColor: 'rgba(30,215,96,.45)' } : undefined}>
+          <Text dataSet={nm('plan-name')}>{p.name}</Text>
+          <View dataSet={nm('plan-price-row')}><Text dataSet={nm('plan-price')}>{p.price}</Text>{p.unit ? <Text dataSet={nm('plan-price-unit')}>{p.unit}</Text> : null}</View>
+          <View dataSet={nm('plan-plat')}>{p.plats.map(x => <View key={x} dataSet={nm('plan-plat-item')}><Text dataSet={nm('plan-plat-text')}>{x}</Text></View>)}</View>
+          <Text dataSet={nm('plan-feat')}>{p.note}</Text>
+          {p.link ? <Button primary={p.primary} title="选购" onPress={() => buy(p.link)} /> : <Button title="当前版本" onPress={() => nav.notify('免费版可直接使用')} />}
+        </View>)}
+      </View>
+      <Text dataSet={nm('member-foot')}>选购跳转爱发电下单；授权码登录后可在「我的会员」中激活，在线自动发码对接中。</Text>
+    </Section>
+
+    <Section panel title="激活码">
+      <View dataSet={nm('form')} style={{ margin: 0, width: '100%', maxWidth: 560 }}>
+        <Field label="输入激活码" value={code} onChangeText={setCode} placeholder="NEXTMUSIC-…" />
+        <Button primary title="激活" onPress={redeem} />
+      </View>
+    </Section>
   </Page>;
 }
 

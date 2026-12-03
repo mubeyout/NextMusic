@@ -38,6 +38,7 @@ export interface AppSettings {
   itemsPerPage: number;                 // 每页条数(20,'all'=全部)
   defaultEntry: string;                 // 默认入口: search|songlist|leaderboard|favorites|localmusic
   enablePublicSources: boolean;         // 显示公开源
+  enableServerSources: boolean;         // 1203:使用服务器音源总开关(关→本机只用自定义源解析)
   enableProxyPlayback: boolean;         // 播放走代理
   enableProxyDownload: boolean;         // 下载走代理
   enableAutoProxy: boolean;             // 自动代理
@@ -125,6 +126,7 @@ export const DEFAULTS: AppSettings = {
   itemsPerPage: 20,
   defaultEntry: 'favorites',
   enablePublicSources: true,
+  enableServerSources: true,
   enableProxyPlayback: false,
   enableProxyDownload: false,
   enableAutoProxy: true,

@@ -192,6 +192,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const idxRef = useRef(0);
   queueRef.current = queue;
   // 转码重试标记（同一首只降级一次，防止错误循环）；换歌时在 STATE_CHANGED PLAYING 里不清、TRACK_ENDED 推进即可覆盖
+  const onlineRetryUidRef = useRef<string | null>(null); // [1121#7] 在线源重试单次防环
+  const playOnlineFallbackRef = useRef<((s: QueueTrack) => Promise<void>) | null>(null); // [1122#6] 兜底搜索跨作用域引用(修 TS2304)
   const tcRetryUidRef = useRef<string | null>(null);
 
   // 投屏状态（lx33 双通道）：castRef 供事件闭包读到最新值；dlna/cast 模式本机 ExoPlayer 暂停挂起
@@ -265,15 +267,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const lastLocalPlayRef = useRef<{ t: QueueTrack; url: string; opts?: { headers: { audio: Record<string, string>; artwork?: Record<string, string> } } } | null>(null);
   /** [AutoNext 1109] 轻量取链:URL缓存→自定义音源→服务器取链(降质)。命中即预下发原生;失败跳过该首(JS 醒着时兜底) */
   const primeIdxRef = useRef<number[]>([]); // 与原生队列同序的队列下标(事件回放时同步 JS 状态)
-  const resolveNativeUrl = useCallback(async (t: QueueTrack): Promise<string | null> => {
-    const quality = pickQuality(t);
-    try { const u = await customGetMusicUrl(t, quality); if (u) return u; } catch { /* 下一步 */ }
+  const resolveNativeUrl = useCallback(async (t: QueueTrack, forceQuality?: '128k' | '320k' | 'flac'): Promise<string | null> => {
+    const quality = forceQuality || pickQuality(t);
+    // [1122#5] LX自定义源健康检查: HEAD 2.5s 非2xx/超时→弃用走服务器源(522源不再挡好源)
+    const healthy = async (u: string): Promise<boolean> => {
+      try {
+        const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 2500);
+        const r = await fetch(u, { method: 'HEAD', signal: ctl.signal }); clearTimeout(tm);
+        if (u.indexOf('id=undefined') >= 0 || u.indexOf('undefined&') >= 0) return false; // [1122#6] changqing kg bad-url
+        return r.status >= 200 && r.status < 400;
+      } catch { return false; }
+    };
+    try { const u = await customGetMusicUrl(t, quality); if (u && (await healthy(u))) return u; } catch { /* 下一步 */ }
     const lcKey = `nm-urlc:${t.source}:${t.songmid}:${quality}`;
     try {
       const raw = localStorage.getItem(lcKey);
       if (raw) { const c = JSON.parse(raw); if (Date.now() - c.at < 30 * 60_000) return c.url as string; }
     } catch { /* ignore */ }
-    if (tokenRef.current) {
+    if (tokenRef.current && settings.get().enableServerSources !== false) {
       try {
         let u = (await api.musicUrl(t, quality)).url || null;
         if (!u && quality !== '128k') u = (await api.musicUrl(t, '128k')).url || null;
@@ -306,6 +317,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     primeTimerRef.current = setTimeout(() => { void primeNativeNext(); }, 1500); // 起播 1.5s 后预取,不抢起播带宽
   }, [primeNativeNext]);
   const playOrCast = useCallback((t: QueueTrack, url: string, opts?: { headers: { audio: Record<string, string>; artwork?: Record<string, string> } }) => {
+    console.log('[nm-diag] playOrCast:', t.source, t.name, String(url).slice(0, 90)); // [1122 diag]
     const cs = castRef.current;
     if (cs && /^https?:\/\//i.test(url)) {
       NativeAudioPro?.setAutoNextQueue?.([]); // [AutoNext] 投屏中连播由 cast 状态机管,清原生队列
@@ -383,7 +395,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       );
     };
     // 在线兕底：同名同歌手去在线音源（kw）搜一条直接替换当前队列位播放
-    const playOnlineFallback = async (song: QueueTrack) => {
+    const playOnlineFallback = async (song: QueueTrack): Promise<void> => {
       try {
         const kw = `${song.name} ${song.singer || ''}`.trim();
         const list = await lxapi.search(kw, 'kw', 1, 10);
@@ -399,6 +411,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         await resolveAndPlay(queueRef.current[idxRef.current]);
       } catch { toast('在线搜索失败，请检查网络'); }
     };
+    playOnlineFallbackRef.current = playOnlineFallback; // 暴露给 AudioPro 错误处理作用域
     try {
       // ① 设备本地文件：直接播（content:// uri、blob:/http(s):/data: URL 原样直出，其余按 file:// 路径）
       // lx②(本机曲库):web FSAPI 文件经 URL.createObjectURL 生成 blob: 地址,须直出不可加 file:// 前缀
@@ -534,6 +547,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // 1) 自定义音源（免登录;Electron/原生本地引擎 + lx175 web 端 iframe 沙箱 shim 同样可跑）
       let url: string | null = null;
       try { url = await customGetMusicUrl(t, quality); } catch { url = null; }
+      console.log("[nm-diag] lx-url", url ? "OK" : "null", "token=", !!tokenRef.current, "srcs=", activeSources().length, t.source, t.name); // 1122diag
       // 1.8) 链接缓存(原版 enableSongUrlCache): localStorage 存取链结果,TTL 内直接复用
       const lcKey = `nm-urlc:${t.source}:${t.songmid}:${quality}`;
       if (!url) {
@@ -555,7 +569,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       }
       // 2) 服务器端取链（web 部署恒走;其余需登录态;自动降质:失败时高音质→128k 再试一次）
-      if (!url && (webSrvMode || token)) {
+      if (!url && (webSrvMode || token) && settings.get().enableServerSources !== false) {
         try { url = (await api.musicUrl(t, quality)).url || null; } catch { url = null; }
         if (!url && quality !== '128k' && settings.get().enableAutoDegradeQuality !== false) {
           try { url = (await api.musicUrl(t, '128k')).url || null; } catch { url = null; }
@@ -801,6 +815,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           const t = queueRef.current[idxRef.current];
           const errP = (ev as unknown as { payload?: { error?: string; errorCode?: number } }).payload;
           const errDetail = errP?.error ? `（${String(errP.error).slice(0, 70)}${errP.errorCode != null ? ' #' + errP.errorCode : ''}）` : '';
+          // [1121#7 二轮] 在线源: URL 可能 522(音源 CF 源站挂) → 清 URL 缓存+强制 128k 重取重试一次
+          if (t && !isProviderSource(t) && onlineRetryUidRef.current !== t.uid) {
+            onlineRetryUidRef.current = t.uid;
+            try { ['flac', '320k', '128k'].forEach(function (q) { localStorage.removeItem('nm-urlc:' + t.source + ':' + t.songmid + ':' + q); }); } catch (e0) { /* ignore */ }
+            toast('音源不稳，低码率重试…');
+            resolveNativeUrl(t, '128k').then(function (u2) { if (u2) playOrCast(t, u2); else playOnlineFallbackRef.current?.(t); }); // [1122#6] fallback kw search
+            /* retry via then */
+          }
           // 媒体库歌：直流失败自动降级转码流重试一次（外网/弱网下无损直流常握不住，服务端转 mp3 更稳）
           if (t && isProviderSource(t) && tcRetryUidRef.current !== t.uid) {
             const tc = providerApi.transcodeFor(t);
