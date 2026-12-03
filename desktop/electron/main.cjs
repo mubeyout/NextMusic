@@ -1,7 +1,7 @@
 // NextMusic Desktop — Electron 主进程
 // 职责：窗口壳 / 媒体流代理(WebDAV 等带 headers 的音频走 HTML5 Audio 无法自定义头,
 //       由主进程 net.fetch 转发 Range 请求) / 媒体键由 renderer MediaSession 承担
-const { app, BrowserWindow, shell, protocol, net, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, shell, protocol, net, ipcMain, dialog, Menu, screen } = require('electron');
 const { pathToFileURL } = require('url');
 
 // 自定义特权协议:prod 下承载 dist 静态资源(file:// 的 ES module 会被 CORS 拦,nmapp 是标准安全协议)
@@ -13,6 +13,7 @@ const path = require('path');
 const dlna = require('./cast-dlna.cjs'); // 桌面投屏:DLNA(SSDP+SOAP 零依赖)
 const chromeCast = require('./cast-chrome.cjs'); // Chromecast(bonjour+castv2)
 const airplay = process.platform === 'darwin' ? require('./cast-airplay.cjs') : null; // AirPlay 仅 mac(老板指令)
+const embedded = require('./embedded-server.cjs'); // 内嵌本地后端(#409/#417)
 // 事件出口:投屏设备发现/扫描结束 → renderer(polyfills 映射回 NativeEventEmitter 通道)
 function castSender(channel, payload) {
   for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send(channel, payload); } catch { /* ignore */ } }
@@ -71,11 +72,23 @@ function saveWinState(win) {
     require('fs').writeFileSync(winStateFile(), JSON.stringify({ x: b.x, y: b.y, width: b.width, height: b.height, maximized: win.isMaximized() }));
   } catch { /* ignore */ }
 }
+// 多屏越界回收：保存的坐标需与任一当前显示器工作区相交；拔外接屏/换屏后落屏外则回主屏居中（不传 x/y）。
+function visibleBounds(saved) {
+  if (!saved || typeof saved.x !== 'number' || typeof saved.y !== 'number') return null;
+  const width = Number(saved.width) || 1440, height = Number(saved.height) || 860;
+  const b = { x: saved.x, y: saved.y, width, height };
+  const onScreen = screen.getAllDisplays().some(d => {
+    const a = d.workArea;
+    return b.x < a.x + a.width && b.x + b.width > a.x && b.y < a.y + a.height && b.y + b.height > a.y;
+  });
+  return onScreen ? b : null;
+}
 
 function createWindow() {
   const saved = loadWinState();
+  const place = visibleBounds(saved);
   const win = new BrowserWindow({
-    x: saved?.x, y: saved?.y,
+    x: place?.x, y: place?.y,
     width: Number(process.env.NM_W) || saved?.width || 1440,
     height: Number(process.env.NM_H) || saved?.height || 860,
     minWidth: 1080,
@@ -203,6 +216,25 @@ ipcMain.handle('nm:cast', async (_e, kind, method, ...args) => {
     return { ok: false, error: String(err && err.message || err) };
   }
 });
+// ===== 内嵌本地后端:状态/启停 + 独立后台管理窗口 =====
+ipcMain.handle('nm:embedded-status', () => embedded.getStatus());
+ipcMain.handle('nm:embedded-start', () => embedded.start());
+ipcMain.handle('nm:embedded-stop', () => embedded.stop());
+ipcMain.handle('nm:open-admin', () => openAdminWindow());
+
+let adminWin = null;
+function openAdminWindow() {
+  if (adminWin && !adminWin.isDestroyed()) { adminWin.focus(); return; }
+  adminWin = new BrowserWindow({
+    width: 1100, height: 760, minWidth: 900, minHeight: 600,
+    backgroundColor: '#121212', title: 'NextMusic 后台管理',
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, webSecurity: false },
+  });
+  adminWin.loadURL(embedded.ADMIN_URL);
+  adminWin.on('closed', () => { adminWin = null; });
+}
+
 // 自动播放策略放行(单机音乐应用,无手势也允许出声——WebAudio/HTML5 需要音频上下文立即可用)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -222,4 +254,5 @@ app.whenReady().then(() => {
 
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+app.on('before-quit', () => embedded.stop());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

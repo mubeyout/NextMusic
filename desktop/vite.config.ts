@@ -26,6 +26,7 @@ export default defineConfig({
       { find: /^react-native-gesture-handler$/, replacement: `${SHIMS}/gesture.tsx` },
       { find: /^react-native-safe-area-context$/, replacement: `${SHIMS}/safe-area.tsx` },
       { find: /^@react-navigation\/native-stack$/, replacement: `${ROOT}/node_modules/@react-navigation/native-stack` },
+      { find: /^react-native-view-shot$/, replacement: `${SHIMS}/view-shot.ts` },
       { find: /^react-native-svg$/, replacement: `${SHIMS}/svg.tsx` },
       { find: /^react-native-screens$/, replacement: `${SHIMS}/screens.tsx` },
       // @react-navigation 全家钉主仓实例(避免 desktop 新 stack 的嵌套 core 双实例 → Couldn't register navigator)
@@ -45,6 +46,7 @@ export default defineConfig({
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
     'process.env.APP_FLAVOR': JSON.stringify(process.env.APP_FLAVOR || 'hd'),
     'process.env.APP_VERSION': JSON.stringify(require('./package.json').version),
+    '__APP_VERSION__': JSON.stringify(require('./package.json').version),
     // RNW 内部 44 处裸 global(performance/cancelAnimationFrame 等)——Electron preload 设了 global,
     // 纯浏览器(服务端部署)无 → ReferenceError。词法替换为 globalThat,两端皆可
     global: 'globalThis',

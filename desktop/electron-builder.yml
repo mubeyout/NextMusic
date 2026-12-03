@@ -10,6 +10,17 @@ files:
 # wasm 从 asar 外读更稳(fs 直读路径,不经 asar 虚拟层)
 asarUnpack:
   - "**/*.wasm"
+# 内嵌本地后端(#409/#417):源码/public + 裁剪后 node_modules + 随包 Node22 运行时
+# 落到 Contents/Resources/embedded-server;运行时 data/logs 生成到 userData,不随包
+extraResources:
+  - from: embedded-server
+    to: embedded-server
+    filter:
+      - "**/*"
+      - "!data/**"
+      - "!logs/**"
+      - "!cache/**"
+      - "!music/**"
 win:
   target: [nsis]
   signAndEditExecutable: true    # CI win 原生构建嵌 ico 进 exe(Linux 本地交叉打包时无 rcedit 需手动关)

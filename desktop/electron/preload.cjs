@@ -30,4 +30,11 @@ contextBridge.exposeInMainWorld('nmDesktop', {
       for (const ch of ['dlna.found', 'dlna.scanEnd', 'cast.found', 'cast.scanEnd', 'airplay.found', 'airplay.scanEnd']) ipcRenderer.removeListener(ch, l);
     };
   },
+  // 内嵌本地后端(#409/#417):状态/启停/打开后台管理窗口
+  embedded: {
+    status: () => ipcRenderer.invoke('nm:embedded-status'),
+    start: () => ipcRenderer.invoke('nm:embedded-start'),
+    stop: () => ipcRenderer.invoke('nm:embedded-stop'),
+    openAdmin: () => ipcRenderer.invoke('nm:open-admin'),
+  },
 });

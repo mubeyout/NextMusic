@@ -21,6 +21,7 @@ export interface AppSettings {
   pureBlack: boolean;
   accent: string;                // hex
   light: boolean;                // 浅色主题（桌面 Web 同款浅色盘）
+  textSize: 'normal' | 'large';  // 字体大小：标准 / 较大（对齐基线 setProductText）
   uiScale: string;               // HD 界面缩放档位(90%/100%/110%/125%,重启生效)
   showTabLabels: boolean;
   // 启动
@@ -81,17 +82,21 @@ export interface AppSettings {
   enablePersistentToken: boolean;       // 持久化 Token
   playerBackground: string;             // 播放页背景 blur|solid|dark
   carModeUi: boolean;                   // carlink:手机包内嵌车机模式(切 HD 大屏 UI)
+  formForce: 'auto' | 'phone' | 'car' | 'hd';  // vc185 三合一调试:最终形态显式覆盖(auto=环境自动判定;TV 上测 car/hd 用)
   hdBottomInset: number;                // HD/车机底部系统栏让位高度(车机 dock bar 覆盖播放条时调大;1028 老板令)
   saveAccountSettingsToFile: boolean;   // 账号设置存文件
   autoUpdateNetworkList: boolean;       // 自动更新网络歌单
   networkListAutoCheckInterval: string; // 检测间隔 6h
   favoriteSidebarOrder: string[];       // 收藏侧栏排序
   preferServerCache: boolean;           // 优先缓存播放
+  cacheMode: 'file' | 'link';           // 缓存方式: file=歌曲文件落盘 / link=仅存取链链接
   remoteSyncUrl: string;                // 远程同步地址
   remoteSyncCode: string;               // 远程同步连接码
   enableClientModeSync: boolean;        // 客户端模式同步
   lastRemoteSyncMode: string;           // 上次远程同步模式
   deduplicatePlaylistByQuality: boolean;// 同 ID 歌曲仅最高音质
+  favPickSheet: boolean;               // 收藏行为(老板 1124):true=点收藏弹面板选歌单 / false=直接进「我喜欢的」
+  enableLocalServer: boolean;          // #409/#417:桌面独有,内嵌本地后端(127.0.0.1:9527)开关
 }
 
 // lx34 清理：autoplay/gapless/volumeNormalize/viz*/autoBackup/proxy/wifiOnly 无真实实现，选项与存储键一并移除；
@@ -106,7 +111,8 @@ export const DEFAULTS: AppSettings = {
   pureBlack: false,
   accent: '#1ED760',
   light: false,
-  uiScale: Platform.OS === 'web' ? '125%' : ((NativeModules.AppVersionInfo as { uiMode?: string } | undefined)?.uiMode === 'car' ? '150%' : '100%'), // 桌面 125%(老板定)/车机 150%(1028 老板令,LEO D 节同批)/其他 100%;直读 NativeModules 避循环依赖
+  textSize: 'normal',
+  uiScale: Platform.OS === 'web' ? '100%' : ((NativeModules.AppVersionInfo as { uiMode?: string } | undefined)?.uiMode === 'car' ? '150%' : '100%'), // 1203 老板令:桌面端 1:1 对齐 Docker Web,默认 100%;车机 150%(1028 老板令);其他 100%。缩放由 html zoom 统一施加,勿在 shell 再叠一层
   showTabLabels: true,
   startupPage: 'home',
   restorePlayback: true, // 全端默认开：冷启动恢复队列+当前曲（暂停态），点播放才取链续播——不卡启动、不丢上下文（lx45）
@@ -163,17 +169,21 @@ export const DEFAULTS: AppSettings = {
   enablePersistentToken: false,
   playerBackground: 'blur',
   carModeUi: false,
+  formForce: 'auto',
   hdBottomInset: 0,
   saveAccountSettingsToFile: true,
   autoUpdateNetworkList: false,
   networkListAutoCheckInterval: '6h',
   favoriteSidebarOrder: [],
   preferServerCache: true,
+  cacheMode: 'file',
   remoteSyncUrl: '',
   remoteSyncCode: '',
   enableClientModeSync: false,
   lastRemoteSyncMode: 'merge_remote_local',
   deduplicatePlaylistByQuality: true,
+  favPickSheet: true, // 默认弹面板选歌单(老板 1124);关闭=红心一键进「我喜欢的」
+  enableLocalServer: false, // 桌面内嵌本地后端默认关,手动开启
 };
 
 function load(): AppSettings {
@@ -190,6 +200,11 @@ function load(): AppSettings {
     // 1104 LEO 定位(实车元素小主因):车机旧存储 uiScale '100%' 压过新默认 150%(任何 settings.set 都固化全字段)——车机一次性迁移(用户后续主动改不受影响,迁移标记后不再触发)
     if ((NativeModules.AppVersionInfo as { uiMode?: string } | undefined)?.uiMode === 'car' && merged.uiScale === '100%' && kv.getString('car150m') !== '1') {
       merged.uiScale = '150%'; kv.set('car150m', '1'); kv.set('settings', JSON.stringify(merged));
+    }
+    // 1203 老板令(桌面端 1:1 对齐 Docker Web):旧默认 125% 已随"zoom² 叠乘"一起把界面撑大 56%,
+    // 老安装里固化的 '125%' 一次性归一到 100%(用户之后手动改档不受影响,迁移标记后不再触发)
+    if (Platform.OS === 'web' && merged.uiScale === '125%' && kv.getString('uis100m') !== '1') {
+      merged.uiScale = '100%'; kv.set('uis100m', '1'); kv.set('settings', JSON.stringify(merged));
     }
     return merged;
   } catch { return { ...DEFAULTS }; }
