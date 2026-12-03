@@ -301,7 +301,7 @@ function SourceRow(props: {
 }
 
 export function SourcesScreen() {
-  const nav = useNM2Nav(); const app = useApp(); const s = useSettings();
+  const nav = useNM2Nav(); const app = useApp();
   const [serverList, setServerList] = useState<ServerSource[]>([]);
   const [list, setList] = useState<CustomSource[]>(loadSources());
   const [url, setUrl] = useState(''); const [busy, setBusy] = useState(false);
@@ -347,6 +347,12 @@ export function SourcesScreen() {
   };
 
   const toggleLocal = async (s: CustomSource, v: boolean) => { await toggleSource(s.id, v); reloadLocal(); };
+  const toggleServer = async (it: ServerSource, v: boolean) => {
+    setServerList(prev => prev.map(x => x.id === it.id ? { ...x, enabled: v } : x));
+    try { await api.csToggle(it.id, v); nav.notify(v ? `${it.name} 已启用` : `${it.name} 已停用`); }
+    catch (e) { nav.notify((e as Error)?.message || '切换失败'); }
+    reloadServer();
+  };
   const askDel = (s: CustomSource) => {
     if (confirmDel !== s.id) { setConfirmDel(s.id); return; }
     setConfirmDel(null);
@@ -361,17 +367,11 @@ export function SourcesScreen() {
           <Text dataSet={nm('source-panel-desc')}>登录服务器账号后，这里会显示后台维护的音源。<Press name="inline-link" onPress={() => nav.go('login')} label="去登录"><Text dataSet={nm('inline-link-text')}> 去登录 ›</Text></Press></Text>
         </View>
         : <View dataSet={nm('source-panel-body')}>
-          <View dataSet={nm('source-master')}>
-            <View dataSet={nm('source-master-copy')}>
-              <Text dataSet={nm('source-master-title')}>启用服务器音源</Text>
-              <Text dataSet={nm('source-master-help')}>关闭后本机播放只用自定义音源解析，服务器音源保留不删。</Text>
-            </View>
-            <Toggle value={s.enableServerSources !== false} onChange={v => { settings.set('enableServerSources', v); nav.notify(v ? '服务器音源已启用' : '服务器音源已停用'); }} />
-          </View>
-          {serverList.length ? serverList.map(s => <SourceRow key={s.id} readOnly
-            name={s.name} version={s.version} chips={s.channels || []}
-            state={s.enabled ? { label: '已启用', cls: 'ok' } : { label: '已停用', cls: 'fail' }}
-            enabled={s.enabled} />) : <Text dataSet={nm('source-panel-desc')}>暂无服务器音源，由服务器后台维护。</Text>}
+          <Text dataSet={nm('source-panel-desc')}>每个音源可单独启停：关闭后不参与取链，配置保留。</Text>
+          {serverList.length ? serverList.map(it => <SourceRow key={it.id}
+            name={it.name} version={it.version} chips={it.channels || []}
+            state={it.enabled ? { label: '已启用', cls: 'ok' } : { label: '已停用', cls: 'fail' }}
+            enabled={it.enabled} onToggle={v => toggleServer(it, v)} />) : <Text dataSet={nm('source-panel-desc')}>暂无服务器音源，由服务器后台维护。</Text>}
         </View>}
     </View>
 

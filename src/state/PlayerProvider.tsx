@@ -284,7 +284,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const raw = localStorage.getItem(lcKey);
       if (raw) { const c = JSON.parse(raw); if (Date.now() - c.at < 30 * 60_000) return c.url as string; }
     } catch { /* ignore */ }
-    if (tokenRef.current && settings.get().enableServerSources !== false) {
+    if (tokenRef.current) {
       try {
         let u = (await api.musicUrl(t, quality)).url || null;
         if (!u && quality !== '128k') u = (await api.musicUrl(t, '128k')).url || null;
@@ -569,7 +569,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       }
       // 2) 服务器端取链（web 部署恒走;其余需登录态;自动降质:失败时高音质→128k 再试一次）
-      if (!url && (webSrvMode || token) && settings.get().enableServerSources !== false) {
+      if (!url && (webSrvMode || token)) {
         try { url = (await api.musicUrl(t, quality)).url || null; } catch { url = null; }
         if (!url && quality !== '128k' && settings.get().enableAutoDegradeQuality !== false) {
           try { url = (await api.musicUrl(t, '128k')).url || null; } catch { url = null; }
