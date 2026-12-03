@@ -9,7 +9,9 @@ import { sync, lxToApp } from '../services/sync';
 import { lxapi } from '../services/lxapi';
 import { api, type SongItem, type SongListMeta } from '../services/server';
 import { downloads, subscribeDownloads } from '../services/downloads';
-import { myLib, toSongItem, coverUrl, type LibAlbum, type LibArtist, type LibSong } from '../services/myLibrary';
+import { toSongItem, coverUrl } from '../services/myLibrary';
+import { cloudLib, type CloudHome } from '../services/cloudLibrary';
+import { pubLib } from '../services/publicLibrary';
 import { pubLib } from '../services/publicLibrary';
 import { providers, providerApi, PROVIDER_META, type ProviderAcct } from '../services/providers';
 import { deviceSongsDetailed } from '../services/devicelibrary';
@@ -232,7 +234,19 @@ export function PlaylistScreen() {
   const detail = useAsync(async () => {
     if (initial.length) return initial;
     if (p.localId) return library.get(p.localId)?.songs || [];
-    if (p.libraryAlbum) { const r = await myLib.album(p.libraryAlbum, p.lib); return r.songs.map(x => toSongItem(x, p.lib)); }
+    if (p.libraryAlbum) {
+      if (p.lib === 'public') {
+        const r = await pubLib.album(p.libraryAlbum);
+        return (r.songs || []).map(x => toSongItem(x, 'public'));
+      }
+      const ch = await cloudLib.home();
+      const al = ch.albums.find(x => x.id === p.libraryAlbum);
+      return ch.recent.filter(x => al ? (x.album === al.name && x.singer === al.artist) : x.album === p.title).map(x => {
+        const song = toSongItem(x);
+        if (!song.img && x.hasCover) song.img = coverUrl(x.filename);
+        return song;
+      });
+    }
     if (p.remoteId) return (await lxapi.songListDetail(p.remoteId, 1, p.source || 'wy')).list || [];
     if (p.boardId) return lxapi.leaderboardList(p.boardId, p.source || 'kg');
     return [] as SongItem[];
@@ -418,18 +432,18 @@ export function LibraryScreen() {
   const stats = useAsync(async () => {
     const [pub, cloud, pubSongs, device] = await Promise.all([
       token ? pubLib.summary().catch(() => null) : null,
-      token ? myLib.stats().catch(() => null) : null,
+      token ? cloudLib.home().catch(() => null) : null,
       token ? pubLib.songs('recent', 8).catch(() => null) : null,
       deviceSongsDetailed().catch(() => []),
     ]);
     return { pub, cloud, pubSongs, device };
   }, [token, tick], { pub: null, cloud: null, pubSongs: null, device: [] as SongItem[] });
   const pubCount = stats.data.pub?.scan?.songs || 0;
-  const pubCovers = (stats.data.pubSongs?.songs || []).filter(s => s.hasCover).map(s => coverUrl(s.filename, 'public')).filter(Boolean).slice(0, 3) as string[];
-  const cloudCovers: string[] = [];
+  const pubCovers = (stats.data.pubSongs?.songs || []).map(s => s.coverHttp).filter(Boolean).slice(0, 3) as string[];
+  const cloudCovers = (stats.data.cloud?.recent || []).filter(s => s.hasCover).slice(0, 3).map(s => coverUrl(s.filename)).filter(Boolean) as string[];
   return <Page><Section title="曲库"><Grid variant="three">
       <MediaEntry title="公共曲库" kicker={`${pubCount} 首公共曲目`} sub={`${pubCount} 首公共曲目`} covers={pubCovers} tone="public" onPress={() => nav.go('public')} />
-      <MediaEntry title={token ? '云曲库' : '登录后使用云曲库'} kicker="服务器个人音乐空间 · 缓存与下载" sub={token ? `${stats.data.cloud?.songs || 0} 首 · 服务器` : '登录服务器账号后开启'} covers={cloudCovers} tone="cloud" onPress={() => nav.go(token ? 'cloud' : 'login')} />
+      <MediaEntry title={token ? '云曲库' : '登录后使用云曲库'} kicker="服务器个人音乐空间 · 缓存与下载" sub={token ? `${stats.data.cloud?.stats.songs || 0} 首 · 服务器` : '登录服务器账号后开启'} covers={cloudCovers} tone="cloud" onPress={() => nav.go(token ? 'cloud' : 'login')} />
       <MediaEntry title="本机音乐" kicker="浏览器导入 · 不上传服务器" sub="导入音频后离线可播" tone="local" onPress={() => nav.go('device')} />
     </Grid></Section>
     <Section title="第三方媒体库" actions={<>
@@ -486,11 +500,35 @@ function MediaEntry({ title, kicker, sub, wave, covers, tone, onPress }: { title
 
 export function ServerLibraryScreen({ kind }: { kind: 'public' | 'cloud' }) {
   const nav = useNM2Nav(); const { playSong, current } = usePlayer(); const lib = kind === 'public' ? 'public' : undefined;
-  const home = useAsync(() => myLib.home(lib), [kind], { stats: { songs: 0, artists: 0, albums: 0, totalBytes: 0 }, albums: [] as LibAlbum[], artists: [] as LibArtist[], recent: [] as LibSong[] });
-  const songs = home.data.recent.map(s => toSongItem(s, lib));
+  const emptyHome: CloudHome = { stats: { songs: 0, artists: 0, albums: 0, totalBytes: 0 }, albums: [], artists: [], recent: [], available: true, writable: false };
+  const home = useAsync(async (): Promise<CloudHome> => {
+    if (kind === 'public') {
+      const [sum, s, al, ar] = await Promise.all([
+        pubLib.summary(),
+        pubLib.songs('recent', 100),
+        pubLib.albums('newest', 60),
+        pubLib.artists(0, 100),
+      ]);
+      return {
+        stats: { songs: sum.scan?.songs || 0, artists: sum.scan?.artists || 0, albums: sum.scan?.albums || 0, totalBytes: sum.scan?.totalBytes || 0 },
+        recent: s.songs || [],
+        albums: al.albums || [],
+        artists: ar.artists || [],
+        available: true,
+        writable: false,
+      };
+    }
+    return cloudLib.home();
+  }, [kind], emptyHome);
+  const songs = home.data.recent.map(s => {
+    const song = toSongItem(s, lib);
+    if (kind === 'cloud' && !song.img && s.hasCover) song.img = coverUrl(s.filename);
+    return song;
+  });
   const title = kind === 'public' ? '公共曲库' : '云曲库';
-  return <Page><PageHead title={title} sub={`${home.data.stats.songs || 0} 首 · ${home.data.stats.artists || 0} 位歌手 · ${home.data.stats.albums || 0} 张专辑`} right={<Button icon="refresh" title="刷新" onPress={home.reload} />} />
-    <Section title="最近收录">{songs.length ? <SongList songs={songs} current={current} onPlay={playSong} onMore={nav.songMenu} /> : <Empty loading={home.loading} title="曲库内容加载中" sub={home.error} />}</Section>
+  const unavailable = kind === 'cloud' && !home.loading && !home.error && !home.data.available;
+  return <Page><PageHead title={title} sub={unavailable ? '账号尚未开启云曲库，请在服务器后台开启自定义音乐目录' : `${home.data.stats.songs || 0} 首 · ${home.data.stats.artists || 0} 位歌手 · ${home.data.stats.albums || 0} 张专辑`} right={<Button icon="refresh" title="刷新" onPress={home.reload} />} />
+    <Section title="最近收录">{songs.length ? <SongList songs={songs} current={current} onPlay={playSong} onMore={nav.songMenu} /> : unavailable ? <Empty title="云曲库尚未开启" sub="在服务器后台为当前账号开启自定义音乐目录并授权写入后，即可上传和同步。" /> : <Empty loading={home.loading} title="曲库内容加载中" sub={home.error} />}</Section>
     {home.data.albums.length ? <Section title="专辑"><Grid>{home.data.albums.map(a => <CoverCard key={a.id} item={{ id: a.id, name: a.name, author: a.artist, total: a.songCount }} onOpen={() => nav.go('playlist', { title: a.name, libraryAlbum: a.id, lib, cover: a.coverFile || undefined })} />)}</Grid></Section> : null}
     {home.data.artists.length ? <Section title="歌手"><Grid variant="six">{home.data.artists.map(a => <Press key={a.id} name="artist-card" onPress={() => nav.go('search', { q: a.name })}><View dataSet={nm('artist-art')}><Art uri={a.coverFile || undefined} round icon="artist" /></View><Text dataSet={nm('card-title')}>{a.name}</Text><Text dataSet={nm('card-sub')}>{a.songCount} 首</Text></Press>)}</Grid></Section> : null}
   </Page>;

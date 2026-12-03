@@ -36,6 +36,13 @@ const accentOf = (hex: string) => ACCENTS.find(a => a.hex.toLowerCase() === (hex
 
 export function SettingsScreen() {
   const nav = useNM2Nav(); const app = useApp(); const s = useSettings();
+  const [adminBusy, setAdminBusy] = useState(false);
+  const openAdmin = async () => {
+    if (!app.base) { nav.notify('请先连接一个 NextMusic 服务器'); return; }
+    setAdminBusy(true);
+    try { const url = await resolveAdminUrl(app.base); nav.go('admin', { url }); }
+    catch { nav.notify('后台地址打开失败'); } finally { setAdminBusy(false); }
+  };
   // 1203 对齐 Docker Web 设置页:无页内标题、无分组,3 列紧凑卡(377×110),图标块 40
   const items: [string, string, string, string][] = [
     ['server', 'server', '服务器与账号', app.token ? `${app.username || '已登录'} · 已连接` : '账号与同步'],
@@ -50,7 +57,7 @@ export function SettingsScreen() {
     ['license', 'heart', '会员中心', '档位、捆绑、权益与套餐对比'],
   ];
   return <Page>
-    <View dataSet={nm('settings-grid')}>{items.map(([to, icon, title, sub]) => <Press key={title} name="settings-card" onPress={() => nav.go(to)}>
+    <View dataSet={nm('settings-grid')}>{items.map(([to, icon, title, sub]) => <Press key={title} name="settings-card" onPress={() => to === 'admin' ? (adminBusy ? undefined : void openAdmin()) : nav.go(to)}>
       <View dataSet={nm('settings-icon')}><Icon name={icon as any} size={20} color="#b3b3b3" /></View>
       <View dataSet={nm('settings-copy')}><Text dataSet={nm('settings-title')} numberOfLines={1}>{title}</Text><Text dataSet={nm('settings-sub')} numberOfLines={1}>{sub}</Text></View>
     </Press>)}</View>
@@ -229,6 +236,7 @@ export function ServerScreen() {
         <Button primary title="切换账号" onPress={() => app.setAuth(null, null)} />
         <Button danger title={confirmLogout ? '确认退出？' : '退出账号'} onPress={logout} />
         <Button title="打开后台管理" onPress={openAdmin} disabled={adminBusy} />
+        <Button title="备份与迁移" onPress={() => nav.go('backup')} />
       </View>
 
       <LocalServerSection />

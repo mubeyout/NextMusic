@@ -15,7 +15,9 @@ const Downloader = NativeModules.Downloader as {
 // vc82：content://（公共目录 MediaStore 记录）走原生 resolver.delete；file:// 走 unlink
 function deleteFile(path: string) {
   if (path.startsWith('content://')) { Downloader?.removePublic?.(path).catch(() => {}); return; }
-  RNBlobUtil.fs.unlink(localPath(path)).catch(() => {});
+  const fs = (RNBlobUtil as unknown as { fs?: { unlink?: (p: string) => Promise<void> } }).fs;
+  if (!fs?.unlink) return; // Electron/Web 无 blob-util 文件系统：仅移除记录，避免 clearAll 抛错
+  fs.unlink(localPath(path)).catch(() => {});
 }
 
 let progressSink: ((key: string, received: number, total: number) => void) | null = null;
@@ -44,6 +46,8 @@ export interface DownloadRec {
   quality: Quality;
   at: number;         // downloaded at
   server?: boolean;   // v3.21:web 服务器缓存记录(不占本地 fs,remove 只删记录)
+  link?: boolean;     // link 模式: 仅存取链链接, 无本地文件
+  url?: string;      // link 模式: 缓存的取链地址
 }
 
 const kv = createMMKV({ id: 'nextmusic-downloads' });
@@ -76,8 +80,9 @@ export const downloads = {
   pathFor(s: SongItem): string | null {
     // v3.29(老板:下载后无法播放):服务器缓存记录 path 是占位符 'server-cache' 不是可播地址——
     // 离线播放只认本地文件(!r.server);服务器缓存命中由 /api/music/url 出流,此处不得劫持播放链
+    // link 记录(path='link-cache')同样无本地文件,不得作为播放路径
     const r = readAll().find(x => x.key === songKey(s));
-    return r && !r.server ? r.path : null;
+    return r && !r.server && !r.link ? r.path : null;
   },
   totalBytes(): number { return readAll().reduce((n, r) => n + (r.size || 0), 0); },
   remove(s: SongItem) {
@@ -85,13 +90,13 @@ export const downloads = {
     const rec = list.find(r => r.key === songKey(s));
     if (!rec) return;
     writeAll(list.filter(r => r.key !== rec.key));
-    if (!rec.server) deleteFile(rec.path); // v3.21:服务器缓存记录不动本地 fs(真删走后台存储管理)
+    if (!rec.server && !rec.link) deleteFile(rec.path); // 服务器/链接记录不动本地 fs
     emit();
   },
   clearAll() {
     const list = readAll();
     writeAll([]);
-    list.forEach(r => { if (!r.server) deleteFile(r.path); });
+    list.forEach(r => { if (!r.server && !r.link) deleteFile(r.path); });
     emit();
   },
 };
@@ -185,6 +190,14 @@ async function runJob(job: Job): Promise<void> {
   emit();
   try {
     await withTimeout((async () => {
+    // 缓存方式=link: 只存取链地址到记录, 不下载音频本体(不占本机盘);file 模式走下方落盘
+    if (settings.get().cacheMode === 'link') {
+      const lu = await resolveUrl(job.song, job.quality);
+      const llist = readAll().filter(rr => rr.key !== key);
+      llist.unshift({ key, song: job.song, path: 'link-cache', size: 0, quality: job.quality, at: Date.now(), link: true, url: lu.url });
+      writeAll(llist);
+      return;
+    }
     // ===== v1.1.7 桌面 web:主进程下载器(Electron net.fetch 落盘 ~/Music/NextMusic 或用户选目录) =====
     if (Platform.OS === 'web') {
       type NmDl = { download?: (o: Record<string, unknown>) => Promise<{ ok: boolean; path?: string; size?: number; error?: string }>; onProgress?: (cb: (p: { key: string; received: number; total: number }) => void) => (() => void) | void };
@@ -372,10 +385,27 @@ export async function webDownloadLocal(songs: SongItem[]): Promise<{ ok: number;
       if (s.albumName) p.set('album', s.albumName);
       if (s.img) p.set('pic', s.img);
       if (st.token) p.set('nm_auth', st.token); // 登录门:/api/music/download 在 NM_MUSIC_AUTH_PATHS,anchor 带不了 header 走 query
-      const a = document.createElement('a');
-      a.href = `/api/music/download?${p.toString()}`;
-      a.download = fn; // 同源:提示文件名(实际以服务端 attachment 为准)
-      document.body.appendChild(a); a.click(); a.remove();
+      const base = (st.base || '').replace(/\/+$/, '');
+      const href = `${base}/api/music/download?${p.toString()}`;
+      const host = (window as unknown as { nmDesktop?: { download?: (o: { key: string; url: string; fileName: string }) => Promise<{ ok?: boolean; path?: string; error?: string }> } }).nmDesktop;
+      const saveRec = (filePath: string) => {
+        const recs = readAll();
+        if (!recs.some(r => r.key === songKey(s))) {
+          recs.push({ key: songKey(s), song: s, path: filePath, size: 0, quality: q, at: Date.now() });
+          writeAll(recs); emit();
+        }
+      };
+      if (host?.download) {
+        const r = await host.download({ key: songKey(s), url: href, fileName: fn });
+        if (!r?.ok) throw new Error(r?.error || '下载失败');
+        saveRec(r.path || '本机下载');
+      } else {
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = fn; // 桌面端 nmapp:// 下必须用服务器绝对地址，否则相对路径会落到应用协议
+        document.body.appendChild(a); a.click(); a.remove();
+        saveRec('本机下载');
+      }
       ok++;
       if (songs.length > 1) await new Promise<void>(r2 => setTimeout(r2, 1500)); // 多文件节流:留时间给浏览器登记下载任务
     } catch (e) {

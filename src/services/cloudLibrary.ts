@@ -5,12 +5,21 @@
 import { Platform } from 'react-native';
 import { createMMKV } from 'react-native-mmkv';
 import { req, store } from './server';
-import { myLib, type LibSong } from './myLibrary';
-import { enqueueUpload } from '../state/UploadQueue';
+import { type LibSong } from './myLibrary';import { enqueueUpload } from '../state/UploadQueue';
 import { deviceTracks } from './devicelibrary';
 import { toast } from '../components/Dialog';
 
 export interface QuotaInfo { enabled: boolean; usedBytes: number; quotaBytes: number; quotaMB: number; percent: number }
+export interface CloudHome {
+  stats: { songs: number; artists: number; albums: number; totalBytes: number };
+  albums: { id: string; name: string; artist: string; songCount: number; coverFile: string | null; subPath: string; byDir?: boolean; mtime: number }[];
+  artists: { id: string; name: string; songCount: number; albumCount: number; coverFile: string | null; mtime?: number }[];
+  recent: LibSong[];
+  /** 账号是否已开启自定义音乐目录（服务器 users 配置） */
+  available: boolean;
+  /** 是否允许写入/上传（后台授权） */
+  writable: boolean;
+}
 
 async function unwrap<T>(p: Promise<unknown>): Promise<T> {
   const r = await p as { success?: boolean; data?: T; message?: string };
@@ -35,16 +44,61 @@ export const cloudLib = {
     return unwrap<QuotaInfo>(req('/api/cloud-library/quota'));
   },
 
-  /** 云曲库歌曲列表:复用本人库既有端点(契约 §0「无 lib → 用户本人云曲库」);
-   *  home 的 recent + songs recent 合并去重(spec③ 歌曲列表数据源,不造假) */
+  /** 云曲库首页:服务器实际提供的 /api/music/custom/list（无 lib）+ auth/verify 开关。
+   *  不再调用已不存在的 /api/music/library/*，避免整页 404。 */
+  async home(): Promise<CloudHome> {
+    const [listR, verifyR] = await Promise.all([
+      req('/api/music/custom/list') as Promise<{ success?: boolean; data?: any[]; allowWriteCustomMusicDir?: boolean; message?: string }>,
+      req('/api/user/auth/verify').catch(() => null) as Promise<{ enableCustomMusicDir?: boolean; allowWriteCustomMusicDir?: boolean } | null>,
+    ]);
+    if (listR && listR.success === false) throw new Error(listR.message || '云曲库读取失败');
+    const list = Array.isArray(listR?.data) ? listR.data : [];
+    const songs: LibSong[] = list.map((it: any) => ({
+      id: String(it.id || it.filename || ''),
+      songmid: String(it.songmid || it.id || it.filename || ''),
+      name: it.name || String(it.filename || '').split('/').pop() || '未知曲目',
+      singer: it.singer || '',
+      album: it.album || '',
+      interval: it.interval || '',
+      quality: it.quality || it.type || '',
+      filename: it.filename || '',
+      subPath: it.subPath || '',
+      ext: it.ext || String(it.filename || '').split('.').pop() || '',
+      hasCover: !!it.hasCover,
+      hasLyric: !!(it.hasLyric || it.lyricFilename),
+      mtime: Number(it.mtime || 0),
+      size: Number(it.size || 0),
+      coverHttp: it.coverHttp || it.songInfo?.img || undefined,
+    }));
+
+    const albums = new Map<string, CloudHome['albums'][number]>();
+    const artists = new Map<string, CloudHome['artists'][number]>();
+    let totalBytes = 0;
+    for (const s of songs) {
+      totalBytes += s.size || 0;
+      const albumKey = `${s.album || '未知专辑'}\u0000${s.singer || ''}`;
+      const al = albums.get(albumKey);
+      if (al) al.songCount += 1;
+      else albums.set(albumKey, { id: albumKey, name: s.album || '未知专辑', artist: s.singer || '未知歌手', songCount: 1, coverFile: s.filename || null, subPath: s.subPath || '', mtime: s.mtime });
+      const artistKey = s.singer || '未知歌手';
+      const ar = artists.get(artistKey);
+      if (ar) ar.songCount += 1;
+      else artists.set(artistKey, { id: artistKey, name: artistKey, songCount: 1, albumCount: 1, coverFile: null, mtime: s.mtime });
+    }
+
+    return {
+      stats: { songs: songs.length, artists: artists.size, albums: albums.size, totalBytes },
+      albums: [...albums.values()].sort((a, b) => b.mtime - a.mtime),
+      artists: [...artists.values()].sort((a, b) => b.songCount - a.songCount),
+      recent: songs.sort((a, b) => b.mtime - a.mtime),
+      available: verifyR?.enableCustomMusicDir === true,
+      writable: verifyR?.allowWriteCustomMusicDir === true || listR?.allowWriteCustomMusicDir === true,
+    };
+  },
+
+  /** 云曲库歌曲列表:兼容旧调用，内部走 home() 的 recent。 */
   async songs(): Promise<LibSong[]> {
-    const seen = new Set<string>();
-    const out: LibSong[] = [];
-    const push = (l: LibSong[]) => { for (const s of l) { const k = s.id || s.filename; if (!seen.has(k)) { seen.add(k); out.push(s); } } };
-    const [h, r] = await Promise.all([myLib.home(), myLib.songs('recent', 200)]);
-    push(h.recent || []);
-    push(r.songs || []);
-    return out;
+    return (await cloudLib.home()).recent;
   },
 
   /** 云曲库删除:POST /api/music/custom/remove(filenames 批量;403=管理员未开放删除权限)
