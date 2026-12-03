@@ -232,7 +232,7 @@ export function ServerScreen() {
       </View>
 
       <LocalServerSection />
-      {app.base ? <View dataSet={nm('detail-actions')}><Button danger title="移除服务器并清除同步数据" onPress={() => { app.disconnectServer(); nav.notify('已切换为本机模式'); }} /></View> : null}
+      {app.base ? <View dataSet={nm('detail-actions')} style={{ marginTop: 0 }}><Button danger title="移除服务器并清除同步数据" onPress={() => { app.disconnectServer(); nav.notify('已切换为本机模式'); }} /></View> : null}
     </> : (<>
       <View dataSet={nm('server-hero-card')}>
         <View dataSet={nm('server-hero-icon')}><Icon name="server" size={22} color="#b3b3b3" /></View>

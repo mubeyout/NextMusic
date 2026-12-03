@@ -162,7 +162,7 @@ export const NM2_CSS = String.raw`
 [data-nm2="detail-copy"]{flex:1;min-width:0;padding-bottom:4px}
 [data-nm2="detail-title"]{margin-top:8px;color:var(--nm2-text);font-size:36px;line-height:44px;font-weight:700;letter-spacing:-.8px}
 [data-nm2="detail-meta"]{margin-top:9px;color:var(--nm2-text2);font-size:16px;line-height:22px}
-[data-nm2="detail-actions"]{margin-top:19px;display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
+[data-nm2="detail-actions"]{margin-top:16px;display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
 [data-nm2="btn"]{min-height:56px;padding:0 24px;border:1px solid var(--nm2-border);border-radius:28px;background:var(--nm2-surface);display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;color:var(--nm2-text);cursor:pointer;transition:background .14s,transform .12s}
 [data-nm2="btn"]:hover{background:var(--nm2-elev)}
 [data-nm2="btn"]:active{transform:scale(.97)}
@@ -539,7 +539,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-nm2="section"][data-variant="panel"] [data-nm2="setting-row"]{min-height:64px;padding:15px 0;margin:0;background:transparent;border-bottom:1px solid rgba(255,255,255,.05)}
 [data-nm2="section"][data-variant="panel"] [data-nm2="setting-row"]:last-child{border-bottom:0}
 [data-nm2="section"][data-variant="panel"] [data-nm2="pills"]{margin:0 0 4px}
-[data-nm2="section"][data-variant="panel"] [data-nm2="detail-actions"]{margin-top:14px}
+[data-nm2="section"][data-variant="panel"] [data-nm2="detail-actions"]{margin-top:16px}
 [data-theme="light"] [data-nm2="section"][data-variant="panel"]{background:#fff;border-color:rgba(20,25,30,.10)}
 [data-theme="light"] [data-nm2="section"][data-variant="panel"] [data-nm2="setting-row"]{background:transparent;border-bottom-color:rgba(20,25,30,.07)}
 /* 桌面紧凑按钮：对齐 web .btn 38/10 */
@@ -549,7 +549,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 /* 会员中心 */
 [data-nm2="pro-badge-text"]{font-size:10px;font-weight:700;color:#3a2600;letter-spacing:.2px;line-height:18px}
 [data-nm2="member-note"]{font-size:12.5px;line-height:19px;color:var(--nm2-text3);margin:0 0 20px}
-[data-nm2="member-card"]{border:0;border-radius:0;padding:4px 0 18px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:20px}
+[data-nm2="member-card"]{border:0;border-radius:0;padding:2px 0 6px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:20px}
 [data-nm2="member-card-copy"]{display:flex;flex-direction:column;gap:7px;min-width:0}
 [data-nm2="member-card-title"]{font-size:16px;font-weight:600;letter-spacing:-.2px}
 [data-nm2="member-card-desc"]{font-size:12px;line-height:19px;color:var(--nm2-text3);max-width:860px}
@@ -575,7 +575,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-theme="light"] [data-nm2="plan-plat-text"]{font-size:11px;color:var(--nm2-text2)}
 [data-nm2="plan-plat-item"]{background:rgba(20,25,30,.05)}
 /* 音效总开关 + 推子 */
-[data-nm2="fx-master"]{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px;padding:0 2px}
+[data-nm2="fx-master"]{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px;padding:0 2px}
 [data-nm2="fx-master-text"]{font-size:12.5px;color:var(--nm2-text3)}
 [data-nm2="fx-master-right"]{display:flex;flex-direction:row;align-items:center;gap:12px}
 [data-nm2="fx-master-label"]{font-size:12.5px;color:var(--nm2-text2)}
@@ -589,7 +589,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-nm2="fx-adv-titlerow"]{display:flex;flex-direction:row;align-items:center;gap:8px}
 [data-nm2="fx-adv-title"]{font-size:16px;font-weight:600;letter-spacing:-.2px}
 [data-nm2="fx-adv-sub"]{font-size:12px;color:var(--nm2-text3);margin-top:5px}
-[data-nm2="fx-adv-body"]{padding:4px 20px 22px;display:flex;flex-direction:column;gap:22px}
+[data-nm2="fx-adv-body"]{padding:2px 16px 18px;display:flex;flex-direction:column;gap:12px}
 [data-nm2="fx-sub"]{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid rgba(255,255,255,.06);border-radius:12px;background:rgba(255,255,255,.018)}
 [data-nm2="fx-sub-head"]{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
 [data-nm2="fx-sub-actions"]{display:flex;flex-direction:row;align-items:center;gap:16px;flex:0 0 auto}
@@ -618,6 +618,11 @@ input:focus-visible,textarea:focus-visible{outline:none}
 
 @media(max-width:1180px){[data-nm2="home-highlights"]{grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr)}[data-nm2="grid"]{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}}
 @media(max-width:1050px){[data-nm2="home-highlights"]{grid-template-columns:1fr}[data-nm2="daily-feature"]{height:200px}}
+
+/* 高级调音分组内行更紧凑，与卡片节奏一致 */
+[data-nm2="fx-sub"] [data-nm2="setting-row"]{min-height:52px;padding:10px 0}
+[data-nm2="fx-sub"] [data-nm2="num-row"]{min-height:52px;padding:10px 0}
+
 `;
 
 export function mountNM2Styles() {
