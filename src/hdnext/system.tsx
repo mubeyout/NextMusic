@@ -533,8 +533,10 @@ export function FxScreen() {
     <View dataSet={nm('fx-adv')}>
       <Press name="fx-adv-head" onPress={() => setOpenAdv(o => !o)}>
         <View dataSet={nm('fx-adv-copy')}>
-          <Text dataSet={nm('fx-adv-title')}>高级调音</Text>
-          <View dataSet={nm('pro-badge')}><Text dataSet={nm('pro-badge-text')}>Pro</Text></View>
+          <View dataSet={nm('fx-adv-titlerow')}>
+            <Text dataSet={nm('fx-adv-title')}>高级调音</Text>
+            <View dataSet={nm('pro-badge')}><Text dataSet={nm('pro-badge-text')}>Pro</Text></View>
+          </View>
           <Text dataSet={nm('fx-adv-sub')}>均衡器、混响、环绕、VIPER 与耳机校正</Text>
         </View>
         <View dataSet={nm('fx-adv-chev')} style={{ transform: [{ rotate: openAdv ? '90deg' : '0deg' }] }}><Icon name="chevronright" size={16} color="#989898" /></View>
