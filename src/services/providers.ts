@@ -3,7 +3,7 @@
 // 播放/下载统一走 streamUrlFor() + authHeadersFor()（听风除外：直链需异步现取，PlayerProvider 前置分支处理）
 import { createMMKV } from 'react-native-mmkv';
 import type { SongItem } from './server';
-import { tfLogin, tfCall, tfToSongItem, tfUserLib, type TfSess, type TfSongList, type TfPlaylist, tfThumbOf } from './tingfeng';
+import { tfLogin, tfCall, tfToSongItem, tfUserLib, type TfSess, type TfSongList, type TfPlaylist, type TfListSong, tfThumbOf } from './tingfeng';
 import { V2, V2_ENGINES, isV2Type, plexManual, type StreamResult } from './providers-v2';
 
 const kv = createMMKV({ id: 'nextmusic-providers' });
@@ -543,13 +543,23 @@ export const providerApi = {
     return (await providerApi.randomSongs(a, limit)).slice(0, limit);
   },
 
-  /** 媒体库概况（听风：NAS 曲库真实曲目数与专辑数，供媒体库页连接卡统计；其他源返回 null 由调用方兜底） */
+  /** 媒体库概况（听风：与 Web lib.songsIdx 同口径——新歌速递 + 下载/喜欢/最近播放/自建歌单去重，供媒体库页连接卡统计；其他源返回 null 由调用方兜底） */
   async libraryStats(a: ProviderAcct): Promise<{ albums: number; songs: number } | null> {
     if (a.type !== 'tingfeng') return null;
     return tfRun(a, async s => {
       const lib = await tfUserLib(s);
-      const albums = new Set(lib.downloaded.map(x => x.album).filter(Boolean));
-      return { albums: albums.size, songs: lib.downloaded.length };
+      let news: TfListSong[] = [];
+      try {
+        const d = await tfCall<TfSongList>(s, '/api/v1/netease/newsong?area=0', { timeout: 20000 });
+        news = d.songs || [];
+      } catch { /* 新歌接口失败不影响已有库统计 */ }
+      const all = [
+        ...news, ...lib.downloaded, ...lib.liked, ...lib.recent,
+        ...lib.playlists.flatMap(p => p.songs || []),
+      ];
+      const albums = new Set<string>();
+      for (const x of all) albums.add(String(x.album || ''));
+      return { albums: albums.size, songs: all.length };
     });
   },
 
