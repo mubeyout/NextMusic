@@ -137,7 +137,7 @@ function AvatarButton({ go }: { go: (n: string) => void }) {
 }
 
 function NavItem({ route, icon, label, active, labels, onPress }: { route: string; icon: string; label: string; active: boolean; labels: boolean; onPress: () => void }) {
-  return <Press name="nav-item" active={active} onPress={onPress} label={label} style={labels ? undefined : { justifyContent: 'center' }}><Icon name={icon} size={18} color={active ? '#fff' : '#aaa'} />{labels ? <Text dataSet={nm('nav-text')}>{label}</Text> : null}</Press>;
+  return <Press name="nav-item" active={active} onPress={onPress} label={label} style={labels ? undefined : { justifyContent: 'center' }}><Icon name={icon} size={18} color={active ? '#1ed760' : '#a2a2a2'} />{labels ? <Text dataSet={nm('nav-text')}>{label}</Text> : null}</Press>;
 }
 
 function Screen({ route }: { route: NM2Route }) {

@@ -336,7 +336,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-theme="light"] [data-nm2="listening-pick"][data-variant="recent"]{background:linear-gradient(125deg,#e5eff3,#e9ecf3)}
 [data-theme="light"] [data-nm2="quick-title"]{color:var(--nm2-text)}
 [data-theme="light"] [data-nm2="quick-sub"]{color:var(--nm2-text3)}
-[data-theme="light"] [data-nm2="nav-item"][data-active="1"]{background:#e0eae3;color:#183b27}
+[data-theme="light"] [data-nm2="nav-item"]:hover{background:#eff1f0}
+[data-theme="light"] [data-nm2="nav-item"][data-active="1"]{background:linear-gradient(90deg,#e3f6e9 0%,#f1faf4 70%,#fff 100%);box-shadow:inset 0 0 0 1px rgba(24,59,39,.10);color:#183b27}
+[data-theme="light"] [data-nm2="nav-item"][data-active="1"]::before{background:#1c8c4a;box-shadow:none}
 [data-theme="light"] [data-nm2="nav-item"][data-active="1"] [data-nm2="nav-text"]{color:#183b27}
 [data-nm2="shell"][data-text-size="large"] [data-nm2="nav-text"],
 [data-nm2="shell"][data-text-size="large"] [data-nm2="crumb-title"],
@@ -362,9 +364,10 @@ input:focus-visible,textarea:focus-visible{outline:none}
 [data-nm2="brand-name"]{font-size:21px;line-height:26px;font-weight:750;letter-spacing:-.8px}
 [data-nm2="brand-badge"]{margin-top:0;padding:1px 4px;font-size:8px}
 [data-nm2="nav-label"]{padding:23px 16px 10px;font-size:10px;font-weight:600;letter-spacing:1px}
-[data-nm2="nav-item"]{min-height:44px;margin:3px 0;padding:0 14px;gap:12px;border-radius:11px}
-[data-nm2="nav-item"]:hover{background:var(--nm2-surface)}
-[data-nm2="nav-item"][data-active="1"]{background:rgba(30,215,96,.075);color:var(--nm2-text);font-weight:600}
+[data-nm2="nav-item"]{min-height:44px;margin:3px 0;padding:0 14px;gap:12px;border-radius:11px;position:relative;overflow:hidden;transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+[data-nm2="nav-item"]:hover{background:rgba(255,255,255,.055);color:var(--nm2-text)}
+[data-nm2="nav-item"][data-active="1"]{background:linear-gradient(90deg,rgba(30,215,96,.18) 0%,rgba(30,215,96,.06) 58%,rgba(30,215,96,0) 100%);box-shadow:inset 0 0 0 1px rgba(30,215,96,.16);color:var(--nm2-text);font-weight:600}
+[data-nm2="nav-item"][data-active="1"]::before{content:"";position:absolute;left:5px;top:50%;transform:translateY(-50%);width:3px;height:16px;border-radius:2px;background:var(--nm2-brand);box-shadow:0 0 8px rgba(30,215,96,.55)}
 [data-nm2="nav-text"]{font-size:14px;font-weight:500}
 [data-nm2="nav-item"][data-active="1"] [data-nm2="nav-text"]{font-weight:600}
 
