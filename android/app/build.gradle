@@ -152,3 +152,34 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.6.0") // lx31: AudioRouteEngine 直接持有 DefaultAudioSink（setPreferredDevice）
     implementation("androidx.media3:media3-session:1.6.0") // [NM 内容树 1105] NMMediaLibraryCallback 直接实现 MediaLibrarySession.Callback(audio-pro 用 implementation 藏了传递依赖)
 }
+
+// ==== APK 自动投放：所有编译产物同步到主机 /mnt/sda1/APP（同名覆盖）====
+// 触发：任意 assemble* 任务结束后（hd/phone/tv/car、debug/release、各 ABI split）
+def apkDropDir = new File("/mnt/sda1/APP")
+
+tasks.register("syncApksToHost") {
+    group = "build"
+    description = "把所有已编译 APK 复制到 /mnt/sda1/APP（同名覆盖）"
+    doLast {
+        def outRoot = file("$buildDir/outputs/apk")
+        if (!outRoot.exists()) {
+            println "[APK投放] 尚无产物：${outRoot}"
+            return
+        }
+        if (!apkDropDir.exists()) apkDropDir.mkdirs()
+        def n = 0
+        outRoot.eachFileRecurse { f ->
+            if (f.isFile() && f.name.endsWith(".apk")) {
+                def dest = new File(apkDropDir, f.name)
+                ant.copy(file: f, tofile: dest, overwrite: true)
+                println "[APK投放] ${f.name} -> ${dest}"
+                n++
+            }
+        }
+        println "[APK投放] 完成，共 ${n} 个 -> ${apkDropDir}"
+    }
+}
+
+tasks.matching { it.name.startsWith("assemble") }.configureEach {
+    finalizedBy "syncApksToHost"
+}
