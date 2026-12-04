@@ -324,5 +324,4 @@ function build(cssText) {
   return { style: style, textStyle: textStyle, placement: placement, unknown: unknown, vars: VARS, rules: rules.length, targets: Object.keys(IDX).length };
 }
 
-exports.build = build;
-exports.parseCss = parseCss;
+export { build, parseCss };
