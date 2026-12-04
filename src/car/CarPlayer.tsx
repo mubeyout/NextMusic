@@ -1,139 +1,212 @@
-// CarPlayer.tsx —— [车机 P6 播放页 1110 老板令重排]: 封面模糊虚化背景+左信息控制(驾驶位)/右唱片;chips 真icon;内容大占比
-import { CarTouch } from './CarTouch';
-import React, { useState } from 'react';
-import { View, Text, Modal, Image, useWindowDimensions, StyleSheet } from 'react-native';
-import { CAR, CAR_FS } from './cartokens';
-import { C } from '../theme/tokens';
+// CarPlayer.tsx —— 车机专注播放页（1:1 对齐 CAR 原型 #player）
+// header(返回 | 歌曲/歌词 | 主题+音质) → grid(方形封面 | eyebrow + 舞台(歌曲信息/歌词两行) + 进度 + 三控 + 工具排)
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, Text, View } from 'react-native';
 import { Icon } from '../theme/Icon';
 import { usePlayer, usePlayerProgress } from '../state/PlayerProvider';
-import { useSeekBar } from '../hooks/useSeekBar';
+import { useFav } from '../state/useFav';
+import { lxapi } from '../services/lxapi';
+import { parseLrc, mergeTranslation, type LyricLine } from '../services/lyric';
+import { settings, useSettings, QUALITY_LABEL } from '../services/settings';
 import { fixCoverUrl } from '../utils/cover';
-import { settings } from '../services/settings';
-import { useNavigation } from '@react-navigation/native';
+import { useNM2Nav } from '../hdnext/router';
+import { CarSeek, CarTimes } from './CarSeek';
+import { CarTouch } from './CarTouch';
+import { carColors, carDiscSize, carPlayerGap, type CarMetrics } from './carmetrics';
 
-function fmt(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
+const MODE_LABEL = { list: '顺序', single: '单曲', shuffle: '随机' } as const;
+type Mode = keyof typeof MODE_LABEL;
+const REPEAT_ORDER = ['off', 'all', 'one'] as const;
 
-const SPEED_CYCLE = [1, 1.25, 1.5, 2, 0.75];
-const QUALITY_ORDER = ['flac', '320k', '128k'] as const;
-const QUALITY_LABEL: Record<string, string> = { flac: '无损', '320k': '320k', '128k': '128k' };
+export function CarPlayer({ M, canvasW, onClose }: { M: CarMetrics; canvasW: number; onClose: () => void }) {
+  const nav = useNM2Nav();
+  const p = usePlayer();
+  const { position } = usePlayerProgress();
+  const fav = useFav(p.current);
+  const appearance = useSettings();
+  const c = carColors();
+  const song = p.current;
+  const [view, setView] = useState<'歌曲' | '歌词'>('歌曲');
+  const [raw, setRaw] = useState<{ lyric?: string; lrc?: string; tlyric?: string; rlyric?: string }>({});
+  const [loading, setLoading] = useState(false);
 
-export function CarPlayer({ visible, onClose, onArtistTap }: { visible: boolean; onClose: () => void; onArtistTap: (singer: string) => void }) {
-  const { current, playing, toggle, skipNext, skipPrev, queue, speed, setSpeed, sleepRemain, enableSleep, shuffle, setShuffle, repeat, cycleRepeat } = usePlayer();
-  const nav = useNavigation() as { navigate: (s: string) => void };
-  const [qual, setQual] = useState(settings.get().playQuality || 'flac');
-  const { position, duration } = usePlayerProgress();
-  const { handlers } = useSeekBar((pct: number) => { /* seekTo 主场 */ });
-  const { width: winW, height: winH } = useWindowDimensions();
-  const pct = duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0;
-  const img = current ? fixCoverUrl(current.img) : undefined;
-  // [v7.9 1110 LEO] 唱片 56%h 比例驱动(QQ grandland 纯比例律);主钮 9%h
-  const bodyH = winH - 80;
-  const discSize = Math.max(240, Math.round(bodyH * 0.56));
-  const mainBtn = Math.round(bodyH * 0.09);
+  useEffect(() => {
+    if (!song) { setRaw({}); return; }
+    let dead = false; setLoading(true);
+    lxapi.lyric(song).then(d => { if (!dead) setRaw(d || {}); }).catch(() => { if (!dead) setRaw({}); }).finally(() => { if (!dead) setLoading(false); });
+    return () => { dead = true; };
+  }, [song?.source, song?.songmid]);
+
+  const lines: LyricLine[] = useMemo(() => {
+    const text = raw.lyric || raw.lrc || '';
+    if (!text) return [];
+    const st = settings.get();
+    let out = parseLrc(text);
+    if (raw.tlyric && st.showLyricTranslation !== false) out = mergeTranslation(out, raw.tlyric);
+    if (raw.rlyric && st.showLyricRoma) out = mergeTranslation(out, raw.rlyric);
+    return out;
+  }, [raw]);
+
+  const mode: Mode = p.shuffle ? 'shuffle' : p.repeat === 'one' ? 'single' : 'list';
+  const setMode = (next: Mode) => {
+    if (next === 'shuffle') { p.setShuffle(true); return; }
+    p.setShuffle(false);
+    const want = next === 'single' ? 'one' : 'off';
+    const steps = (REPEAT_ORDER.indexOf(want) - REPEAT_ORDER.indexOf(p.repeat) + 3) % 3;
+    for (let i = 0; i < steps; i++) p.cycleRepeat();
+  };
+  const cycleMode = () => setMode(mode === 'list' ? 'single' : mode === 'single' ? 'shuffle' : 'list');
+
+  const gap = carPlayerGap(canvasW);
+  const avail = Math.min(canvasW - M.pGridPadX * 2, M.pGridMaxW);
+  const colA = Math.max(240, Math.min(M.pGridColA, Math.floor((avail - gap) * 0.44)));
+  const colB = Math.max(0, Math.min(M.pGridColB, avail - gap - colA));
+  const disc = carDiscSize(colA, M);
+  const img = song ? fixCoverUrl(song.img) : undefined;
+
+  const toolBtn = {
+    minHeight: M.pToolBtnMinH, paddingHorizontal: M.pToolBtnPadX, borderRadius: M.pToolBtnRadius,
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
+    flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 9,
+  };
+  const headBtn = {
+    minWidth: M.pToolMinW, height: M.pToolH, paddingHorizontal: 18, borderRadius: M.pToolRadius,
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: 'center' as const, justifyContent: 'center' as const,
+  };
+  const ctrl = { width: M.pCtrl, height: M.pCtrl, borderRadius: M.pCtrl / 2, alignItems: 'center' as const, justifyContent: 'center' as const };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={st.screen}>
-        {/* [老板 1110] 封面模糊虚化背景 + 暗化渐层 */}
-        {img ? <Image source={{ uri: img }} style={st.bgImg} blurRadius={60} /> : null}
-        <View style={st.bgOverlay} />
-
-        <CarTouch style={st.closeBtn} onPress={onClose}>
-          <Icon name="back" size={22} color={C.text} />
-        </CarTouch>
-
-        <View style={st.body}>
-          {/* 左:信息+控制(驾驶位操作区) */}
-          <View style={st.info}>
-            <Text style={st.title} numberOfLines={2}>{current?.name ?? '未在播放'}</Text>
-            {/* [老板 1110] 点歌手→关播放页跳搜索检出同歌手的歌 */}
-            <CarTouch style={{ width: '100%' }} onPress={() => { if (current?.singer) onArtistTap(current.singer); }}>
-              <Text style={st.artist} numberOfLines={1}>{current?.singer ?? '从「为我推荐」选一首开始'}</Text>
-            </CarTouch>
-
-            <View style={st.ctrls}>
-              <CarTouch style={st.ctrlBtn} onPress={() => setShuffle(!shuffle)}>
-                <Icon name="shuffle" size={28} active={shuffle} color={shuffle ? C.brand : C.text} />
+    <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: c.bg }}>
+      {/* header：左返回 / 中视图页签 / 右主题+音质 */}
+      <View style={{ height: M.pHeadH, paddingVertical: M.pHeadPadV, paddingHorizontal: M.pHeadPadX, flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>
+          <CarTouch onPress={onClose} tvFirst accessibilityLabel="返回"
+            style={{ minHeight: M.pBackH, paddingHorizontal: M.pBackPadX, borderRadius: M.pBackRadius, backgroundColor: '#ffffff09', flexDirection: 'row', alignItems: 'center', gap: M.pBackGap }}>
+            <Icon name="back" size={24} color={c.text} />
+            <Text style={{ color: c.text, fontSize: M.pBackFs }}>返回</Text>
+          </CarTouch>
+        </View>
+        <View style={{ flexDirection: 'row', gap: M.pTabGap }}>
+          {(['歌曲', '歌词'] as const).map(v => {
+            const on = view === v;
+            return (
+              <CarTouch key={v} onPress={() => setView(v)} accessibilityLabel={v}
+                style={{ height: M.pTabH, paddingHorizontal: M.pTabPadX, borderRadius: M.pTabRadius, backgroundColor: on ? c.brand : c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: on ? c.on : c.text2, fontSize: M.pTabFs, fontWeight: on ? '700' : '500' }}>{v}</Text>
               </CarTouch>
-              <CarTouch style={[st.ctrlBtn, { width: mainBtn + 16, height: mainBtn + 16, borderRadius: (mainBtn + 16) / 2 }]} onPress={skipPrev}><Icon name="previous" size={Math.round(mainBtn * 0.34)} color={C.text} /></CarTouch>
-              <CarTouch style={[st.ctrlMain, { width: mainBtn, height: mainBtn, borderRadius: mainBtn / 2 }]} onPress={toggle}>
-                <Icon name={playing ? 'pause' : 'play'} size={Math.round(mainBtn * 0.42)} active color={C.onBrand} />
-              </CarTouch>
-              <CarTouch style={[st.ctrlBtn, { width: mainBtn + 16, height: mainBtn + 16, borderRadius: (mainBtn + 16) / 2 }]} onPress={skipNext}><Icon name="next" size={Math.round(mainBtn * 0.34)} color={C.text} /></CarTouch>
-              <CarTouch style={st.ctrlBtn} onPress={cycleRepeat}>
-                <Icon name="repeat" size={28} active={repeat !== 'off'} color={repeat !== 'off' ? C.brand : C.text} />
+            );
+          })}
+        </View>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: M.pToolGap }}>
+          <CarTouch onPress={() => settings.patch({ light: !appearance.light, pureBlack: false })} accessibilityLabel="切换主题" style={headBtn}>
+            <Icon name={appearance.light ? 'moon' : 'sun'} size={24} color={c.text2} />
+          </CarTouch>
+          <CarTouch onPress={() => nav.openModal({ type: 'quality' })} accessibilityLabel="播放音质" style={headBtn}>
+            <Text style={{ color: c.text2, fontSize: M.pToolFs }} numberOfLines={1}>{QUALITY_LABEL[settings.get().playQuality]}</Text>
+          </CarTouch>
+        </View>
+      </View>
+
+      {/* grid：封面 | 信息与控制 */}
+      <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap, paddingTop: M.pGridPadT, paddingBottom: M.pGridPadB, paddingHorizontal: M.pGridPadX }}>
+        <View style={{ width: colA, alignItems: 'center' }}>
+          <View style={{ width: disc, height: disc, borderRadius: M.pDiscRadius, overflow: 'hidden', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }}>
+            {img ? <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="music" size={96} color={c.text3} /></View>}
+          </View>
+        </View>
+
+        <View style={{ width: colB }}>
+          <Text style={{ color: c.text3, fontSize: M.pEyebrowFs, letterSpacing: 1.4 }}>
+            {view === '歌词' ? 'NEXTMUSIC / 歌词' : 'NEXTMUSIC / 正在播放'}
+          </Text>
+
+          {/* 舞台：歌曲信息 / 歌词两行（固定高度，切换不位移） */}
+          {view === '歌曲' ? (
+            <View style={{ height: M.pStageH, justifyContent: 'center' }}>
+              <Text style={{ color: c.text, fontSize: M.pTitleFs, lineHeight: Math.round(M.pTitleFs * M.pTitleLh), fontWeight: '700', letterSpacing: -1.5, marginTop: M.pTitleMt, marginBottom: M.pTitleMb }} numberOfLines={1}>
+                {song?.name ?? '未在播放'}
+              </Text>
+              <CarTouch onPress={() => { if (song?.singer) { onClose(); nav.go('search', { q: song.singer }); } }} style={{ minHeight: M.pArtistMinH, justifyContent: 'center' }}>
+                <Text style={{ color: c.text2, fontSize: M.pArtistFs }} numberOfLines={1}>
+                  {song ? `${song.singer}${song.albumName ? ` · ${song.albumName}` : ''}` : '从「为我推荐」选一首开始'}
+                </Text>
               </CarTouch>
             </View>
+          ) : (
+            <LyricsStage M={M} lines={lines} position={position} loading={loading} onSeek={t => p.seekTo(t)} />
+          )}
 
-            {/* 完整进度条 */}
-            <View style={st.progRow} {...handlers}>
-              <Text style={st.time}>{fmt(position)}</Text>
-              <View style={st.track}>
-                <View style={{ flex: pct, backgroundColor: C.brand, borderRadius: 4 }} />
-                <View style={{ flex: 1 - pct, backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: 4 }} />
-              </View>
-              <Text style={st.time}>{fmt(duration)}</Text>
-            </View>
-
-            {/* chips 行: 真icon(history=定时/volume=音质/tv=投屏/wave=倍速) */}
-            <View style={st.chipRow}>
-              <CarTouch style={st.chip} onPress={() => enableSleep(sleepRemain ? null : 30)}>
-                <Icon name="history" size={22} color={sleepRemain ? C.brand : C.text2} />
-                <Text style={[st.chipText, sleepRemain ? ({ color: C.brand } as const) : null]} numberOfLines={1}>{sleepRemain ? `${Math.ceil(sleepRemain / 60)} 分钟` : '定时'}</Text>
-              </CarTouch>
-              <CarTouch style={st.chip} onPress={() => setSpeed(SPEED_CYCLE[(SPEED_CYCLE.indexOf(speed) + 1) % SPEED_CYCLE.length])}>
-                <Icon name="wave" size={22} color={C.text2} />
-                <Text style={st.chipText} numberOfLines={1}>{speed}×</Text>
-              </CarTouch>
-              <CarTouch style={st.chip} onPress={() => { const next = QUALITY_ORDER[(QUALITY_ORDER.indexOf(qual as typeof QUALITY_ORDER[number]) + 1) % QUALITY_ORDER.length]; settings.set('playQuality', next); setQual(next); }}>
-                <Icon name="volume" size={22} color={C.text2} />
-                <Text style={st.chipText} numberOfLines={1}>{QUALITY_LABEL[qual]}</Text>
-              </CarTouch>
-              <CarTouch style={st.chip} onPress={() => nav.navigate('Route')}>
-                <Icon name="tv" size={22} color={C.text2} />
-                <Text style={st.chipText} numberOfLines={1}>投屏</Text>
-              </CarTouch>
-            </View>
+          {/* 进度 */}
+          <View style={{ marginTop: M.pTimelineMt }}>
+            <CarSeek M={M} />
+            <CarTimes M={M} />
           </View>
 
-          {/* 右:唱片(封面加载,大面积) */}
-          <View style={st.discWrap}>
-            <View style={[st.disc, { width: discSize, height: discSize, borderRadius: discSize / 2 }]}>
-              {img ? <Image source={{ uri: img }} style={[st.discArt, { width: discSize * 0.52, height: discSize * 0.52, borderRadius: discSize * 0.26 }]} /> : <View style={[st.discArt, { width: discSize * 0.52, height: discSize * 0.52, borderRadius: discSize * 0.26, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' }]}><Icon name="music" size={48} color={C.text3} /></View>}
-              <View style={[st.discHole, { width: discSize * 0.14, height: discSize * 0.14, borderRadius: discSize * 0.07 }]} />
-            </View>
-            {queue.length > 1 ? <Text style={st.queueHint}>队列 {queue.length} 首</Text> : null}
+          {/* 三控 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: M.pTransportGap, paddingVertical: M.pTransportPadV }}>
+            <CarTouch onPress={p.skipPrev} accessibilityLabel="上一首" style={ctrl}><Icon name="previous" size={M.pCtrlIcon} color={c.text} /></CarTouch>
+            <CarTouch onPress={p.toggle} accessibilityLabel={p.playing ? '暂停' : '播放'}
+              style={{ width: M.pPlay, height: M.pPlay, borderRadius: M.pPlay / 2, backgroundColor: c.brand, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={p.playing ? 'pause' : 'play'} size={M.pCtrlIcon} active color={c.on} />
+            </CarTouch>
+            <CarTouch onPress={p.skipNext} accessibilityLabel="下一首" style={ctrl}><Icon name="next" size={M.pCtrlIcon} color={c.text} /></CarTouch>
+          </View>
+
+          {/* 工具排：播放模式 / 收藏 / 队列 / 更多 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: M.pToolsGap }}>
+            <CarTouch onPress={cycleMode} accessibilityLabel={`播放模式 ${MODE_LABEL[mode]}`} style={toolBtn}>
+              <Icon name={mode === 'shuffle' ? 'shuffle' : 'repeat'} size={M.pToolIcon} color={mode === 'list' ? c.text2 : c.brand} />
+              <Text style={{ color: c.text2, fontSize: M.pToolBtnFs }}>{MODE_LABEL[mode]}</Text>
+            </CarTouch>
+            <CarTouch onPress={() => { if (!song) return; if (fav.faved) { void fav.toggle(); nav.notify('已取消收藏'); } else nav.openModal({ type: 'playlists', song, title: '收藏到歌单' }); }}
+              accessibilityLabel={fav.faved ? '取消收藏' : '收藏'} style={toolBtn}>
+              <Icon name="heart" size={M.pToolIcon} color={fav.faved ? c.heart : c.text2} />
+              <Text style={{ color: fav.faved ? c.heart : c.text2, fontSize: M.pToolBtnFs }}>收藏</Text>
+            </CarTouch>
+            <CarTouch onPress={() => { onClose(); nav.go('queue'); }} accessibilityLabel="播放队列" style={toolBtn}>
+              <Icon name="queue" size={M.pToolIcon} color={c.text2} />
+              <Text style={{ color: c.text2, fontSize: M.pToolBtnFs }}>队列</Text>
+            </CarTouch>
+            <CarTouch onPress={() => nav.openModal({ type: 'options' })} accessibilityLabel="更多播放设置" style={[toolBtn, { paddingHorizontal: 18 }]}>
+              <Icon name="more" size={M.pToolIcon} color={c.text2} />
+            </CarTouch>
           </View>
         </View>
       </View>
-    </Modal>
+    </View>
   );
 }
 
-const st = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#0a0a0c' },
-  bgImg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
-  bgOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,6,10,0.72)' },
-  closeBtn: { position: 'absolute', left: CAR.gutter, top: 24, width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center', zIndex: 10 },
-  body: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: CAR.gutter * 2, gap: CAR.gutter * 2, paddingTop: 40, paddingBottom: 24 },
-  info: { flex: 1, gap: 18 },
-  title: { color: C.text, fontSize: CAR_FS.hero + 4, lineHeight: 40, fontWeight: '800' },
-  artist: { color: 'rgba(255,255,255,0.72)', fontSize: CAR_FS.title + 2 },
-  ctrls: { flexDirection: 'row', alignItems: 'center', gap: 30, marginTop: 16 },
-  ctrlBtn: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  ctrlMain: { width: 110, height: 110, borderRadius: 55, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' },
-  progRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 20, maxWidth: 320 }, // [v7.9] QQ 91.5×7dp 窄条律→随左列限宽
-  track: { flex: 1, height: 10, flexDirection: 'row', borderRadius: 5 },
-  time: { color: 'rgba(255,255,255,0.65)', fontSize: CAR_FS.sub, fontVariant: ['tabular-nums' as never] },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 24 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 56, paddingHorizontal: 26, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.12)' },
-  chipText: { color: C.text, fontSize: CAR_FS.sub, fontWeight: '600' },
-  discWrap: { alignItems: 'center', justifyContent: 'center', gap: 14 },
-  disc: { backgroundColor: '#111', borderWidth: 6, borderColor: '#1c1c22', alignItems: 'center', justifyContent: 'center', elevation: 24, shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 30 },
-  discArt: { position: 'absolute' as never },
-  discHole: { backgroundColor: '#0a0a0c', borderWidth: 4, borderColor: '#666' },
-  queueHint: { color: 'rgba(255,255,255,0.55)', fontSize: CAR_FS.mini },
-});
+/** 歌词舞台：标题行 + 当前行 + 下一行（原型 .lyrics-caption + .lyrics-scroll 两行 50px） */
+function LyricsStage({ M, lines, position, loading, onSeek }: { M: CarMetrics; lines: LyricLine[]; position: number; loading: boolean; onSeek: (t: number) => void }) {
+  const c = carColors();
+  const row = { height: M.pLyricRow, justifyContent: 'center' as const };
+  if (loading) return <View style={{ height: M.pStageH, justifyContent: 'center' }}><Text style={{ color: c.text2, fontSize: M.pLyricFs }}>歌词加载中…</Text></View>;
+  if (!lines.length) {
+    return (
+      <View style={{ height: M.pStageH, justifyContent: 'center', gap: 10 }}>
+        <Text style={{ color: c.text2, fontSize: M.pLyricFs }}>这首歌曲暂时没有歌词</Text>
+        <Text style={{ color: c.text3, fontSize: M.pCaptionFs }}>歌词入库后会自动显示在这里</Text>
+      </View>
+    );
+  }
+  let active = -1;
+  for (let i = 0; i < lines.length; i++) if (lines[i].t <= position + 0.15) active = i;
+  const cur = lines[Math.max(0, active)];
+  const next = lines[active + 1];
+  return (
+    <View style={{ height: M.pStageH, justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginBottom: 10 }}>
+        <Text style={{ color: c.text, fontSize: M.pCaptionFs, fontWeight: '600' }}>歌词</Text>
+        <Text style={{ color: c.text3, fontSize: M.pCaptionSmallFs }}>点按歌词可跳转播放</Text>
+      </View>
+      <CarTouch onPress={() => onSeek(cur.t)} style={row}>
+        <Text style={{ color: c.brand, fontSize: M.pLyricFs, fontWeight: '700' }} numberOfLines={1}>{cur.text}</Text>
+      </CarTouch>
+      <CarTouch onPress={() => next && onSeek(next.t)} disabled={!next} style={row}>
+        <Text style={{ color: c.text3, fontSize: M.pLyricFs }} numberOfLines={1}>{next?.text || ' '}</Text>
+      </CarTouch>
+    </View>
+  );
+}

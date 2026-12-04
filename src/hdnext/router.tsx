@@ -3,7 +3,7 @@ import type { SongItem } from '../services/server';
 
 export type NM2Route = { name: string; params?: Record<string, any> };
 export type NM2RouteName = string;
-export type NM2Modal = { type: 'song' | 'quality' | 'sleep' | 'speed' | 'playlists' | 'provider' | 'confirm'; song?: SongItem; title?: string } | null;
+export type NM2Modal = { type: 'song' | 'quality' | 'sleep' | 'speed' | 'playlists' | 'provider' | 'confirm' | 'options'; song?: SongItem; title?: string } | null;
 
 export interface NM2Nav {
   route: NM2Route;
@@ -22,6 +22,10 @@ export interface NM2Nav {
 
 export const NM2NavContext = createContext<NM2Nav>(null as unknown as NM2Nav);
 export const useNM2Nav = () => useContext(NM2NavContext);
+
+/** [1204 车机] 当前界面形态：hdnext 页面据此暴露车机专属设置（安全区校准）并隐藏 HD 专属项（界面缩放/侧栏文字）。 */
+export const NM2FormContext = createContext<'hd' | 'car'>('hd');
+export const useNM2Form = () => useContext(NM2FormContext);
 
 export const MAIN_ROUTES = new Set(['home', 'explore', 'boards', 'podcast', 'favorites', 'recent', 'mymusic', 'library']);
 

@@ -143,7 +143,7 @@ function NavItem({ route, icon, label, active, labels, first, onPress }: { route
   return <Press name="nav-item" active={active} onPress={onPress} label={label} tvFirst={first} leftAnchor={first} style={labels ? undefined : { justifyContent: 'center' }}><Icon name={icon} size={18} color={active ? '#1ed760' : '#a2a2a2'} />{labels ? <Text dataSet={nm('nav-text')}>{label}</Text> : null}</Press>;
 }
 
-function Screen({ route }: { route: NM2Route }) {
+export function Screen({ route }: { route: NM2Route }) {
   switch (route.name) {
     case 'home': return <HomeScreen />; case 'explore': return <ExploreScreen />; case 'boards': return <BoardsScreen />; case 'podcast': return <PodcastScreen />;
     case 'mymusic': return <MyMusicScreen />; case 'library': return <LibraryScreen />; case 'search': return <SearchScreen />; case 'playlist': return <PlaylistScreen />;
@@ -159,7 +159,7 @@ function Screen({ route }: { route: NM2Route }) {
   }
 }
 
-function ModalHost() {
+export function ModalHost() {
   const nav = useNM2Nav(); const p = usePlayer(); const song = nav.modal?.song || null; const fav = useFav(song);
   const type = nav.modal?.type; const close = nav.closeModal;
   const [pls, setPls] = useState<{ key: string; name: string; total: number; localId?: string }[]>([]);

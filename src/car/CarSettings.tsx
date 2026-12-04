@@ -1,113 +1,76 @@
-// CarSettings.tsx —— [设置页 car 化·LEO v78 1107 深夜·老板令] 车机模式 Hero 置顶 → 音源管理 → 音质下载 → 主题 8 色 accent 圆点快选 → 账号 → 关于 → 更多设置›(现有 HDSettings)
-import { CarTouch } from './CarTouch';
-// 驾驶约束:行高 58、无输入框、无长列表、全 token(LEO spec)
+// CarSettings.tsx —— 车机安全区校准（车机形态专属设置页）
+// 车机顶栏 / 底部 dock 多为 ROM 悬浮窗，系统 insets 读不到 → 手动让位，画布只落在安全区内；配参考线对照真车校准。
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, NativeModules } from 'react-native';
-import { createMMKV } from 'react-native-mmkv';
-import { CAR, CAR_FS, CAR_ACCENTS } from './cartokens';
-import { C } from '../theme/tokens';
+import { ScrollView, Text, View } from 'react-native';
 import { Icon } from '../theme/Icon';
-import { useNavigation } from '@react-navigation/native';
-import { settings } from '../services/settings';
-import { toast } from '../components/Dialog';
-import { usePlayer } from '../state/PlayerProvider';
+import { settings, useSettings, type AppSettings } from '../services/settings';
+import { useNM2Nav } from '../hdnext/router';
+import { CarTouch } from './CarTouch';
+import { carColors, type CarMetrics } from './carmetrics';
 
-const Restart = NativeModules.AppRestart as { restart: () => void } | undefined;
-const HotReloadMod = NativeModules.AppReload as { reload: () => void } | undefined;
-// 主题类变更热重载(=HDSettings hdRestart):断点续播标记 + bundle reload,音乐不断
-const carRestart = (resume: boolean) => {
-  try { createMMKV({ id: 'nextmusic-playback' }).set('rr', resume ? '1' : ''); } catch { /* ignore */ }
-  setTimeout(() => { if (HotReloadMod?.reload) HotReloadMod.reload(); else Restart?.restart(); }, 350);
-};
-const Q_ORDER = ['flac', '320k', '128k'] as const;
-const Q_LABEL: Record<string, string> = { flac: '无损', '320k': '320k', '128k': '128k' };
+const STEP = 4;
+const MAX = 240;
+const KEYS: { key: 'carSafeTop' | 'carSafeBottom' | 'carSafeLeft' | 'carSafeRight'; label: string; hint: string }[] = [
+  { key: 'carSafeTop', label: '顶部让位', hint: '车机状态栏压住内容时调大' },
+  { key: 'carSafeBottom', label: '底部让位', hint: '底部 dock bar 压住播放区时调大' },
+  { key: 'carSafeLeft', label: '左侧让位', hint: '竖屏车机或左侧异形区' },
+  { key: 'carSafeRight', label: '右侧让位', hint: '右侧异形区' },
+];
 
-export function CarSettings({ onBack }: { onBack: () => void }) {
-  const nav = useNavigation() as { navigate: (s: string) => void };
-  const playing = !!usePlayer().playing;
-  const carOn = settings.get().carModeUi === true;
-  const qual = settings.get().playQuality || 'flac';
-
-  const Row = ({ icon, title, desc, right, onPress }: { icon: string; title: string; desc?: string; right?: React.ReactNode; onPress?: () => void }) => (
-    <CarTouch style={st.row} onPress={onPress} disabled={!onPress}>
-      <Icon name={icon as never} size={24} color={C.text2} />
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <Text style={st.rowTitle} numberOfLines={1}>{title}</Text>
-        {desc ? <Text style={st.rowDesc} numberOfLines={1}>{desc}</Text> : null}
-      </View>
-      {right}
-    </CarTouch>
-  );
-
+export function CarSettings({ M }: { M: CarMetrics }) {
+  const nav = useNM2Nav();
+  const s = useSettings();
+  const c = carColors();
+  const row = { minHeight: 82, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 18, paddingHorizontal: 22, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: c.border };
+  const stepBtn = { width: 54, height: 54, borderRadius: 14, backgroundColor: c.surface2, alignItems: 'center' as const, justifyContent: 'center' as const };
+  const total = (s.carSafeTop || 0) + (s.carSafeBottom || 0) + (s.carSafeLeft || 0) + (s.carSafeRight || 0);
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: CAR.gutter, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16 }}>
-        <CarTouch style={st.backBtn} onPress={onBack}><Icon name="back" size={20} color={C.text2} /></CarTouch>
-        <Text style={{ color: C.text, fontSize: CAR_FS.hero, fontWeight: '800' }}>设置</Text>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: M.mainPadB }} showsVerticalScrollIndicator={false}>
+      <View style={{ minHeight: M.secMinH, marginTop: 0, marginBottom: M.secMb, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Text style={{ color: c.text, fontSize: M.h2, fontWeight: '700', letterSpacing: -0.6 }}>车机安全区</Text>
+        <Text style={{ color: c.text2, fontSize: M.meta }}>顶栏与底部 bar 让位</Text>
+      </View>
+      <Text style={{ color: c.text2, fontSize: M.meta, lineHeight: Math.round(M.meta * 1.6), marginBottom: 20 }}>
+        车机顶栏与底部 dock 多为 ROM 悬浮窗，系统 insets 读不到。在此手动让位，画布只落在安全区内；打开参考线后对照真车校准（步进 {STEP}dp）。
+      </Text>
+
+      <View style={{ borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, overflow: 'hidden', marginBottom: M.gap }}>
+        {KEYS.map(k => (
+          <View key={k.key} style={row}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: c.text, fontSize: 21, fontWeight: '600' }}>{k.label}</Text>
+              <Text style={{ color: c.text3, fontSize: 17, marginTop: 6 }} numberOfLines={1}>{k.hint}</Text>
+            </View>
+            <CarTouch style={stepBtn} accessibilityLabel={`${k.label} 减少`} onPress={() => settings.set(k.key, Math.max(0, (s[k.key] || 0) - STEP))}>
+              <Text style={{ color: c.text, fontSize: 26, lineHeight: 30, fontWeight: '600' }}>−</Text>
+            </CarTouch>
+            <Text style={{ color: c.text, fontSize: 21, fontWeight: '700', minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums' as never] }}>{s[k.key] || 0}</Text>
+            <CarTouch style={stepBtn} accessibilityLabel={`${k.label} 增加`} onPress={() => settings.set(k.key, Math.min(MAX, (s[k.key] || 0) + STEP))}>
+              <Icon name="add" size={22} color={c.text} />
+            </CarTouch>
+          </View>
+        ))}
+        <CarTouch style={[row, { borderBottomWidth: 0 }]} onPress={() => settings.set('carSafeGuide', !s.carSafeGuide)} accessibilityLabel="显示安全区参考线">
+          <Icon name="info" size={24} color={c.text2} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: c.text, fontSize: 21, fontWeight: '600' }}>显示安全区参考线</Text>
+            <Text style={{ color: c.text3, fontSize: 17, marginTop: 6 }} numberOfLines={1}>红带=让位区，绿框=画布安全区</Text>
+          </View>
+          <View style={{ paddingHorizontal: 18, height: 44, borderRadius: 22, backgroundColor: s.carSafeGuide ? c.brand : c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: s.carSafeGuide ? c.on : c.text2, fontSize: 18, fontWeight: '700' }}>{s.carSafeGuide ? '已开启' : '已关闭'}</Text>
+          </View>
+        </CarTouch>
       </View>
 
-      {/* Hero: 车机模式大开关(LEO:它控制整个形态,置顶) */}
-      <CarTouch style={st.hero} onPress={() => { settings.set('carModeUi', false); }}>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Text style={st.heroTitle}>车机模式</Text>
-          <Text style={st.heroDesc}>当前为车机专属界面 · 点击关闭恢复手机竖版</Text>
+      <View style={{ flexDirection: 'row', gap: M.gap }}>
+        <CarTouch onPress={() => { const patch: Partial<AppSettings> = { carSafeTop: 0, carSafeBottom: 0, carSafeLeft: 0, carSafeRight: 0 }; settings.patch(patch); nav.notify('安全区让位已复位'); }}
+          style={{ minHeight: M.btnMinH, paddingHorizontal: 22, borderRadius: M.btnRadius, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: c.text, fontSize: M.btnFs, fontWeight: '600' }}>复位让位</Text>
+        </CarTouch>
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <Text style={{ color: c.text3, fontSize: 17 }}>当前合计让位 {total}dp</Text>
         </View>
-        <View style={[st.heroPill, carOn && { backgroundColor: C.brand }]}>
-          <Text style={[st.heroPillText, carOn && { color: C.onBrand }]}>已开启</Text>
-        </View>
-      </CarTouch>
-
-      <View style={st.card}>
-        <Row icon="server" title="音源管理" desc="LX 音源 · 自定义脚本" onPress={() => nav.navigate('Sources')} />
-        <Row icon="download" title="音质与下载" desc={'在线播放音质 ' + Q_LABEL[qual] + ' · 点击切换'} onPress={() => { const next = Q_ORDER[(Q_ORDER.indexOf(qual as typeof Q_ORDER[number]) + 1) % Q_ORDER.length]; settings.set('playQuality', next); toast('音质：' + Q_LABEL[next]); }} />
-        <Row icon="cloud" title="下载设置" desc="下载音质/仅 Wi-Fi/失败重试" onPress={() => nav.navigate('DownloadsSettings')} />
       </View>
-
-      {/* 主题 accent 8 色圆点快选(车机独有捷径,34px 触点即点即换) */}
-      <Text style={st.secLabel}>主题 · 强调色</Text>
-      <View style={st.card}>
-        <View style={st.accentRow}>
-          {Object.values(CAR_ACCENTS).map(hex => {
-            const on = settings.get().accent === hex;
-            return (
-              <CarTouch key={hex} style={[st.dot, on && { borderWidth: 3, borderColor: C.text }]} onPress={() => { settings.set('accent', hex); toast('强调色已换 · 重启后全量生效'); carRestart(playing); }}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: hex }} />
-              </CarTouch>
-            );
-          })}
-        </View>
-        <Row icon="palette" title="深浅主题 · 纯黑背景" desc="深浅切换/纯黑/OLED · 进更多设置调整" onPress={() => nav.navigate('Settings')} />
-      </View>
-
-      <View style={st.card}>
-        <Row icon="user" title="账号与服务器" desc="登录 · 同步 · 云备份" onPress={() => nav.navigate('Account')} />
-        <Row icon="info" title="关于 NextMusic" desc="版本 · 更新日志 · 开源致谢" onPress={() => nav.navigate('About')} />
-      </View>
-
-      {/* 双层设置:更多进现有 HDSettings(零改动) */}
-      <CarTouch style={st.moreBtn} onPress={() => nav.navigate('Settings')}>
-        <Text style={st.moreText}>更多设置 ›</Text>
-        <Text style={st.moreDesc}>播放 · 外观 · 备份 · 帮助（全功能）</Text>
-      </CarTouch>
     </ScrollView>
   );
 }
-
-const st = {
-  backBtn: { width: 46, height: 46, borderRadius: 12, backgroundColor: C.surface2, alignItems: 'center' as const, justifyContent: 'center' as const },
-  hero: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 20, backgroundColor: C.surface, borderRadius: 17, borderWidth: 1, borderColor: C.brand, padding: 26, marginBottom: CAR.gap },
-  heroTitle: { color: C.text, fontSize: CAR_FS.sec, fontWeight: '800' as const },
-  heroDesc: { color: C.text3, fontSize: CAR_FS.mini },
-  heroPill: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 22, backgroundColor: C.surface2, alignItems: 'center' as const, justifyContent: 'center' as const },
-  heroPillText: { color: C.text2, fontSize: CAR_FS.sub, fontWeight: '700' as const },
-  card: { borderRadius: 17, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, marginBottom: CAR.gap },
-  row: { minHeight: 58, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 16, paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.border },
-  rowTitle: { color: C.text, fontSize: CAR_FS.body, fontWeight: '600' as const },
-  rowDesc: { color: C.text3, fontSize: CAR_FS.mini },
-  secLabel: { color: C.text3, fontSize: CAR_FS.mini, letterSpacing: 2, marginBottom: 12 },
-  accentRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 14, padding: 20, borderBottomWidth: 1, borderBottomColor: C.border },
-  dot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'transparent', alignItems: 'center' as const, justifyContent: 'center' as const },
-  moreBtn: { borderRadius: 17, borderWidth: 1.5, borderStyle: 'dashed' as const, borderColor: C.border, padding: 20, gap: 6, alignItems: 'center' as const },
-  moreText: { color: C.text2, fontSize: CAR_FS.body, fontWeight: '700' as const },
-  moreDesc: { color: C.text3, fontSize: CAR_FS.mini },
-};

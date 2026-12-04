@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   ActivityIndicator, findNodeHandle, Image, NativeModules, Platform, Pressable, ScrollView, StyleSheet,
   Text, TextInput, View, type ImageSourcePropType, type StyleProp, type ViewStyle,
@@ -18,6 +18,12 @@ export function activateFocusedPress(): boolean {
   return true;
 }
 export const GREEN = '#1ED760';
+/**
+ * [1204 车机] 布局调优上下文：原生端 Grid 的列宽/间距由 JS 量宽计算（不走 CSS 网格），
+ * 车机需要按 carmetrics 的 cardMin/gap 取值；car=true 时关闭遥控焦点描边（车机触控优先，与 CAR 原型一致）。
+ * 默认值即 HD 现有行为，HD/网页不受影响。
+ */
+export const GridTuning = createContext({ gap: 14, min: 0, car: false });
 export const nm = (name: string, variant?: string) => ({ nm2: name, ...(variant ? { variant } : {}) });
 
 // 无封面兜底：复刻原型 grad()——按 seed 取低饱和深调双色渐变(封面匹配色)，避免灰底单调刺眼
@@ -67,7 +73,8 @@ export function Press({ children, onPress, onLongPress, name, variant, active, d
 }) {
   // TV 焦点环铁律:透明描边常驻占位,聚焦只换色——零布局位移、内容不跳。
   const flat = (!IS_WEB ? StyleSheet.flatten(style as ViewStyle | ViewStyle[]) : null) as ViewStyle | null;
-  const ringW = Math.max(typeof flat?.borderWidth === 'number' ? flat.borderWidth : 0, 2);
+  const tune = useContext(GridTuning);
+  const ringW = tune.car ? 0 : Math.max(typeof flat?.borderWidth === 'number' ? flat.borderWidth : 0, 2);
   const ringC = typeof flat?.borderColor === 'string' ? flat.borderColor : 'transparent';
   const hostRef = React.useRef<any>(null);
   const actionRef = React.useRef<PressAction>({ fn: onPress });
@@ -112,9 +119,9 @@ export function Press({ children, onPress, onLongPress, name, variant, active, d
       dataSet={{ ...(name ? nm(name, variant) : {}), ...(active != null ? { active: active ? '1' : '0' } : {}) }}
       style={(state: { hovered?: boolean; pressed?: boolean; focused?: boolean }) => [
         styles.press, style,
-        !IS_WEB && { borderWidth: ringW, borderColor: ringC, borderRadius: flat?.borderRadius },
-        state.pressed && { opacity: 0.76 },
-        !IS_WEB && focused && { borderColor: variant === 'primary' ? '#ffffff' : GREEN, elevation: 8 },
+        !IS_WEB && !tune.car && { borderWidth: ringW, borderColor: ringC, borderRadius: flat?.borderRadius },
+        state.pressed && { opacity: tune.car ? 0.86 : 0.76 },
+        !IS_WEB && focused && !tune.car && { borderColor: variant === 'primary' ? '#ffffff' : GREEN, elevation: 8 },
       ]}
     >{children}</Pressable>
   );
@@ -167,10 +174,12 @@ export function Grid({ children, variant, min = 158, maxCols = 6 }: {
   children: React.ReactNode; variant?: string; min?: number; maxCols?: number;
 }) {
   const [width, setWidth] = useState(0);
+  const tune = useContext(GridTuning);
   if (IS_WEB) return <View dataSet={nm('grid', variant)}>{children}</View>;
-  const cols = Math.max(1, Math.min(maxCols, width ? Math.floor((width + 14) / (min + 14)) : 2));
-  const itemWidth = width ? (width - (cols - 1) * 14) / cols : undefined;
-  return <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+  const gap = tune.gap; const minW = Math.max(min, tune.min);
+  const cols = Math.max(1, Math.min(maxCols, width ? Math.floor((width + gap) / (minW + gap)) : 2));
+  const itemWidth = width ? (width - (cols - 1) * gap) / cols : undefined;
+  return <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
     {React.Children.map(children, (child, i) => <View key={(child as React.ReactElement)?.key || i} style={{ width: itemWidth, minWidth: 0 }}>{child}</View>)}
   </View>;
 }
@@ -193,10 +202,11 @@ export function CoverCard({ item, onOpen, onPlay, sub }: {
 }) {
   const meta = sub ?? (item.total ? `${item.total} 首${item.source ? ` · ${sourceShort(item.source)}` : ''}` : (item.author || ''));
   const { tintStyle } = useCoverTint(item.img);
+  const tune = useContext(GridTuning);
   return <View dataSet={nm('cover-card')} style={tintStyle}>
     <View dataSet={nm('cover-wrap')}>
       <Press onPress={onOpen} label={item.name} style={{ width: '100%', height: '100%' }}><View dataSet={nm('cover')}><Art uri={item.img} seed={item.id || item.name} /></View></Press>
-      <Press name="cover-play" noFocus onPress={onPlay || onOpen} label={`播放 ${item.name}`}><Icon name="play" size={17} color="#06130b" /></Press>
+      <Press name="cover-play" noFocus onPress={onPlay || onOpen} label={`播放 ${item.name}`}><Icon name="play" size={tune.car ? 24 : 17} color={tune.car ? '#ffffff' : '#06130b'} /></Press>
     </View>
     <Press onPress={onOpen} label={item.name} noFocus>
       <Text dataSet={nm('card-title')} numberOfLines={1}>{item.name}</Text>
@@ -207,11 +217,12 @@ export function CoverCard({ item, onOpen, onPlay, sub }: {
 
 export function SongCard({ song, songs, onPlay }: { song: SongItem; songs?: SongItem[]; onPlay: (s: SongItem, list?: SongItem[]) => void }) {
   const { tintStyle } = useCoverTint(song.img);
+  const tune = useContext(GridTuning);
   return <Press name="song-card" onPress={() => onPlay(song, songs)} label={song.name} style={tintStyle}>
     <View dataSet={nm('song-art')}>
       <Art uri={song.img} seed={song.songmid || `${song.name}${song.singer}`} />
       {song.interval ? <Text dataSet={nm('song-duration')}>{song.interval}</Text> : null}
-      <View dataSet={nm('cover-play')}><Icon name="play" size={16} color="#06130b" /></View>
+      <View dataSet={nm('cover-play')}><Icon name="play" size={tune.car ? 24 : 16} color={tune.car ? '#ffffff' : '#06130b'} /></View>
     </View>
     <Text dataSet={nm('card-title')} numberOfLines={1}>{song.name}</Text>
     <Text dataSet={nm('card-sub')} numberOfLines={1}>{song.singer}</Text>

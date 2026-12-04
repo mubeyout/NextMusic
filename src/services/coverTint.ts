@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
+import { NativeModules, Platform } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 /**
  * 封面取色（对齐基线 card-tint.js）：离屏 canvas 32×32 采样封面主色，
  * 高饱和簇按饱和度加权，回退全量平均；跨域污染 / 取色异常回退中性色。
  * 纯表现层，不改动播放、队列、收藏等真实链路。
+ * [1204 样式统一令] 原生端走 NextMusicCoverTint 模块（Android Kotlin 同算法），
+ * useTintRgb = 跨端统一入口（web→canvas / native→Kotlin），取色失败回退 null（调用方回退中性 40,40,40）。
  */
 
 function sampleImageEl(img: HTMLImageElement): string | null {
@@ -50,12 +53,35 @@ export function sampleCoverRgb(src?: string | null): Promise<string | null> {
 
 /** 卡片容器挂 --tint-rgb；未取色 / 失败时回退中性 40,40,40。 */
 export function useCoverTint(uri?: string | null) {
+  const rgb = useTintRgb(uri);
+  return { rgb, tintStyle: { '--tint-rgb': rgb || '40,40,40' } as StyleProp<ViewStyle> };
+}
+
+// ---- [1204 样式统一令] 原生分支（Android Kotlin NextMusicCoverTint；同 web 算法）----
+
+const tintCache = new Map<string, string>();
+
+export function sampleCoverRgbNative(src?: string | null): Promise<string | null> {
+  if (!src) return Promise.resolve(null);
+  const hit = tintCache.get(src);
+  if (hit) return Promise.resolve(hit);
+  const mod = (NativeModules as unknown as Record<string, { sample?: (s: string) => Promise<string | null> }> | undefined)?.NextMusicCoverTint;
+  if (!mod?.sample) return Promise.resolve(null);
+  return mod.sample(src).then((v) => {
+    if (v) tintCache.set(src, v);
+    return v;
+  }).catch(() => null);
+}
+
+/** 跨端统一取色入口：返回 "r,g,b"（如 "86,110,58"）或 null。web=canvas / native=Kotlin 模块。 */
+export function useTintRgb(uri?: string | null): string | null {
   const [rgb, setRgb] = useState<string | null>(null);
   useEffect(() => {
     let dead = false;
     setRgb(null);
-    sampleCoverRgb(uri).then(v => { if (!dead) setRgb(v); });
+    const getter = Platform.OS === 'web' ? sampleCoverRgb(uri) : sampleCoverRgbNative(uri);
+    getter.then(v => { if (!dead) setRgb(v); });
     return () => { dead = true; };
   }, [uri]);
-  return { rgb, tintStyle: { '--tint-rgb': rgb || '40,40,40' } as StyleProp<ViewStyle> };
+  return rgb;
 }

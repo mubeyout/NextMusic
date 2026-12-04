@@ -20,7 +20,7 @@ import { dlna, googleCast, airplay } from '../services/audioroute';
 type CastKind = 'dlna' | 'cast' | 'airplay';
 const CAST_KIND_LABEL: Record<CastKind, string> = { dlna: 'DLNA', cast: 'Chromecast', airplay: 'AirPlay' };
 function castApiOf(kind: CastKind) { return kind === 'dlna' ? dlna : kind === 'cast' ? googleCast : airplay; }
-import { useNM2Nav } from './router';
+import { useNM2Form, useNM2Nav } from './router';
 import { Button, Empty, Field, Grid, Page, PageHead, Pills, Press, Section, SettingRow, SongList, Toggle, GREEN, nm, sourceShort, useAsync } from './ui';
 
 // 对齐基线 productAccent：Next 绿 / 晴空蓝 / 暮山紫 / 暖橙 / 蔷薇粉
@@ -35,7 +35,7 @@ const accentOf = (hex: string) => ACCENTS.find(a => a.hex.toLowerCase() === (hex
 
 
 export function SettingsScreen() {
-  const nav = useNM2Nav(); const app = useApp(); const s = useSettings();
+  const nav = useNM2Nav(); const app = useApp(); const s = useSettings(); const form = useNM2Form();
   const [adminBusy, setAdminBusy] = useState(false);
   const openAdmin = async () => {
     if (!app.base) { nav.notify('请先连接一个 NextMusic 服务器'); return; }
@@ -55,6 +55,8 @@ export function SettingsScreen() {
     ['about', 'info', '关于 NextMusic', '版本、帮助与更新'],
     ['admin', 'shield', '后台管理', '音源、用户、曲库管理面板'],
     ['license', 'heart', '会员中心', '档位、捆绑、权益与套餐对比'],
+    // [1204 车机] 车机形态专属：安全区让位与参考线校准（真车顶栏/底 dock 常为悬浮窗，insets 读不到）
+    ...(form === 'car' ? [['carsettings', 'devices', '车机安全区', '顶栏与底栏让位、参考线校准'] as [string, string, string, string]] : []),
   ];
   return <Page>
     <View dataSet={nm('settings-grid')}>{items.map(([to, icon, title, sub]) => <Press key={title} name="settings-card" onPress={() => to === 'admin' ? (adminBusy ? undefined : void openAdmin()) : nav.go(to)}>
@@ -65,7 +67,7 @@ export function SettingsScreen() {
 }
 
 export function AppearanceScreen() {
-  const s = useSettings(); const nav = useNM2Nav();
+  const s = useSettings(); const nav = useNM2Nav(); const form = useNM2Form();
   const theme = s.light ? 'light' : s.pureBlack ? 'black' : 'dark';
   const accentKey = accentOf(s.accent);
   return <Page><PageHead title="外观与布局" sub="主题、字体大小、界面缩放与强调色" />
@@ -87,8 +89,12 @@ export function AppearanceScreen() {
         </Press>)}
       </View>
     </Section>
-    <Section panel title="界面缩放" note="即时作用于桌面窗口"><Pills items={['90%', '100%', '110%', '125%', '150%']} value={s.uiScale} onChange={v => settings.set('uiScale', v)} /></Section>
-    <Section panel title="界面选项"><SettingRow label="显示侧栏文字" help="窄屏时可收起文字，仅保留图标" toggle={s.showTabLabels} onToggle={v => settings.set('showTabLabels', v)} /></Section>
+    {form === 'car' ? null : <Section panel title="界面缩放" note="即时作用于桌面窗口"><Pills items={['90%', '100%', '110%', '125%', '150%']} value={s.uiScale} onChange={v => settings.set('uiScale', v)} /></Section>}
+    {/* [1204 老板令] 形态切换只存在于 HD/车机形态；手机形态不提供此设置 */}
+    <Section panel title="界面形态" note="默认按设备自动匹配；也可手动指定。手机竖版在电视与平板上不可用。">
+      <Pills items={[{ key: 'auto', label: '自动' }, { key: 'hd', label: 'HD 横屏' }, { key: 'car', label: '车机' }, { key: 'phone', label: '手机竖版' }]} value={s.formForce || 'auto'} onChange={v => { settings.set('formForce', v as AppSettings['formForce']); nav.notify('界面形态已切换'); }} />
+    </Section>
+    {form === 'car' ? null : <Section panel title="界面选项"><SettingRow label="显示侧栏文字" help="窄屏时可收起文字，仅保留图标" toggle={s.showTabLabels} onToggle={v => settings.set('showTabLabels', v)} /></Section>}
   </Page>;
 }
 

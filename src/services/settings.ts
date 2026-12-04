@@ -85,6 +85,12 @@ export interface AppSettings {
   carModeUi: boolean;                   // carlink:手机包内嵌车机模式(切 HD 大屏 UI)
   formForce: 'auto' | 'phone' | 'car' | 'hd';  // vc185 三合一调试:最终形态显式覆盖(auto=环境自动判定;TV 上测 car/hd 用)
   hdBottomInset: number;                // HD/车机底部系统栏让位高度(车机 dock bar 覆盖播放条时调大;1028 老板令)
+  // [1204 车机安全区] 车机顶栏/底 dock 多为 ROM 悬浮窗,系统 insets 读不到 → 手动让位(dp),叠在 insets 之上
+  carSafeTop: number;                   // 顶部状态栏额外让位
+  carSafeBottom: number;                // 底部 dock bar 额外让位
+  carSafeLeft: number;                  // 左侧让位(竖屏车机/异形屏)
+  carSafeRight: number;                 // 右侧让位
+  carSafeGuide: boolean;                // 显示安全区参考线(真车校准用)
   saveAccountSettingsToFile: boolean;   // 账号设置存文件
   autoUpdateNetworkList: boolean;       // 自动更新网络歌单
   networkListAutoCheckInterval: string; // 检测间隔 6h
@@ -173,6 +179,11 @@ export const DEFAULTS: AppSettings = {
   carModeUi: false,
   formForce: 'auto',
   hdBottomInset: 0,
+  carSafeTop: 0,
+  carSafeBottom: 0,
+  carSafeLeft: 0,
+  carSafeRight: 0,
+  carSafeGuide: false,
   saveAccountSettingsToFile: true,
   autoUpdateNetworkList: false,
   networkListAutoCheckInterval: '6h',

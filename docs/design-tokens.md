@@ -39,6 +39,7 @@
 | PlaylistRow | src/components/PlaylistRow.tsx(新) | 全部歌单/列表行(MediaLibs st.plRow/dualCard 族) |
 | PvCard / RailCard / DiscCard | 既有 | 封面卡(已统一 ✓) |
 | SectionHead / HomeSection / Rail | 既有 | 分区头+横滑轨 |
+| TintLayer / useCarTint | src/car/tintcard.tsx(新 1204) | 车机全铺封面卡/行卡封面取色背景(规范 style-unify-car-1204.md) |
 | LibActions | LibraryHome | 动作按钮行 |
 | HeroPair / HeroCard | LibraryHome | 英雄卡 |
 

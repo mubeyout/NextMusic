@@ -53,7 +53,7 @@ function RecentCard({ uri, onPress, label, children }: { uri?: string | null; on
   return <Press name="recent-card" onPress={onPress} label={label} style={tintStyle}>{children}</Press>;
 }
 
-function useUserMusic() {
+export function useUserMusic() {
   const { connected, token } = useApp();
   const [tick, setTick] = useState(0);
   const [remote, setRemote] = useState<Awaited<ReturnType<typeof sync.fetchLists>>>(null);
