@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, View, StyleSheet, BackHandler, Animated, Easing } from 'react-native';
+import { Platform, Linking, View, StyleSheet, BackHandler, Animated, Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -11,7 +11,7 @@ import { C } from './theme/tokens';
 import { TabBar } from './components/TabBar';
 import { MiniPlayer } from './components/MiniPlayer';
 import { useApp } from './state/AppState';
-import { settings, useSettings } from './services/settings';
+import { settings, useSettings, type AppSettings } from './services/settings';
 
 import { BootScreen } from './screens/BootScreen';
 import { ServerScreen } from './screens/ServerScreen';
@@ -52,10 +52,12 @@ import { ArtistDetailScreen } from './screens/ArtistDetailScreen';
 import { AlbumDetailScreen } from './screens/AlbumDetailScreen';
 import { RoutePage } from './screens/RouteScreen';
 import { IS_HD_UI, isCarUi } from './services/appversion';
-import HDMain, { HDBootScreen, HDAuthStandalone } from './hdnext/HDMain';
-import { CarShell } from './car/CarShell'; // [车机专属页面族 1105] v7 规格实施 → [1112 三版合一]WebView 壳载 car.html
-import { popWebBack } from './web/WebShell'; // [1112 三版合一]web 壳挂载期返回键让渡(仅 car/HD 形态,phone 路径零改动)
-import { HDPlayerSafe } from './hdnext/HDPlayer';
+import { HDMain } from './hd/HDMain';
+import { CarShell } from './car/CarShell'; // [车机专属页面族 1105] v7 规格实施
+import { HDPlayerSafe } from './hd/HDPlayer';
+import { HDBootScreen } from './hd/HDBootScreen';
+import { withPhoneScale } from './hd/HDMain';
+import { HDAuthLoginScreen } from './hd/HDAuthLogin';
 
 const navTheme = {
   ...DefaultTheme,
@@ -95,15 +97,27 @@ function TabBarManual({ tab, setTab }: { tab: number; setTab: (i: number) => voi
 
 export function RootNavigator() {
   useSettings(); // carlink:carModeUi 变更即重渲——导航层 IS_HD|carMode 双分流
-  // [1203 三合一] TV/Pad/HD flavor 恒 HDMain；只有明确 formForce=car 或手机包车机开关才走 CarShell
+  // vc185 三合一调试:formForce 显式覆盖最终形态(即时生效)——TV 上强制 car 供实测;auto=原环境判定链
   let FF = settings.get().formForce ?? 'auto';
+  // [老板令1122→1128修订] 大屏禁切手机版(保遥控);car 版放行——小米电视切 car UI 是明确需求,深链 form/car 直达
   if (IS_HD_UI && FF === 'phone') FF = 'hd';
-  const HD = FF === 'hd' ? true : FF === 'phone' || FF === 'car' ? false : (IS_HD_UI || isCarUi());
-  const CAR_UI = FF === 'car' ? true : (FF === 'phone' || FF === 'hd') ? false : (!IS_HD_UI && settings.get().carModeUi === true);
+  // TV/HD 设备(IS_HD_UI)恒挂 HDMain 横屏壳;auto 下 isCarUi() 只认 hd flavor/车机开关,漏算 TV 会把电视落到 phone 竖版壳(1128 实测根因)
+  const HD = FF === 'hd' ? true : FF === 'phone' || FF === 'car' ? false : (IS_HD_UI || isCarUi()); // 1128: FF=car 时 HD 壳让位
+  const CAR_UI = FF === 'car' ? true : (FF === 'phone' || FF === 'hd') ? false : (!IS_HD_UI && settings.get().carModeUi === true); // [1105+1111 三版合一] TV 设备恒 HDMain(IS_HD_UI)——蓝牙误切 carModeUi 也不再劫持电视
   const { mode } = useApp();
   // 服务端 web 播放器不需要启动向导:直进主界面(本地模式);原生端保留三卡引导
   const initial = !mode ? (Platform.OS === 'web' ? 'Main' : 'Boot') : 'Main';
 
+  // vc186 三合一:深链形态直达 nextmusic://form/<auto|phone|car|hd>——adb/TV 遥控测试杠杆(设置页选择器同效)
+  useEffect(() => {
+    const apply = (u: string | null | undefined) => {
+      const m = u && u.match(/^nextmusic:\/\/form\/(auto|phone|car|hd)$/);
+      if (m) settings.set('formForce', m[1] as AppSettings['formForce']);
+    };
+    Linking.getInitialURL().then(apply).catch(() => {});
+    const sub = Linking.addEventListener('url', (e: { url: string }) => apply(e.url));
+    return () => sub.remove();
+  }, []);
   // lx177(老板 0923 08:20 登录非必须):移除 401 自动跳登录页——server.ts 不再广播 nm-auth-required;
   // 监听保留但无人触发(无害),未来如需主动引导应用 toast/按钮而非强制 navigate。
   useEffect(() => {
@@ -121,9 +135,6 @@ export function RootNavigator() {
   useEffect(() => {
     let exitArmed = false;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      // [1112 三版合一]web 壳(car/HD 形态)挂载期返回键全权归壳——SPA 栈出栈/ROOT 双击退出在 WebShell 桥;
-      // 壳未挂载(Boot 流/phone 原生)恒 false=原行为零改动。
-      if (popWebBack()) return true;
       // lx84:HD 嵌套内容栈优先出栈(内页在内容区,根栈底就是 Main)
       if (hdInnerRef.isReady() && hdInnerRef.canGoBack()) {
         hdInnerRef.goBack();
@@ -205,7 +216,7 @@ return (
         <Stack.Screen name="Boot" component={HD ? HDBootScreen : BootScreen} />
         <Stack.Screen name="Server" component={withPhoneScale(ServerScreen)} />
         <Stack.Screen name="Auth" component={withPhoneScale(AuthScreen)} />
-        <Stack.Screen name="AuthLogin" component={HD ? HDAuthStandalone : withEnter(AuthLoginScreen)} />
+        <Stack.Screen name="AuthLogin" component={HD ? HDAuthLoginScreen : withEnter(AuthLoginScreen)} />
         <Stack.Screen name="AuthSignup" component={withEnter(AuthSignupScreen)} />
         <Stack.Screen name="Main" component={CAR_UI ? CarShell : HD ? HDMain : MainTabs} />
         <Stack.Screen name="Player" component={HD ? HDPlayerSafe : PlayerScreen} options={{ contentStyle: SIDEBAR_LOCK_CONTENT, animation: 'none' }} />

@@ -1,57 +1,77 @@
-// HD 首页 —— 桌面版 HomeScreen 结构:问候 + 双大卡(每日推荐/私人雷达)
-// + 最近播放横滚 + 我的歌单网格;全部真数据真播放
-import React, { useEffect, useRef, useState } from 'react';
-import { FocusBridge } from './HDMain';
-import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
+// HD 首页（0 重建，基线 NextMusic-HD-Web home-cards.js PAGES.home）
+// 区块：intro(问候+全部/音乐/播客) → highlights(每日精选大卡 + 2×2 聆听选择)
+//       → 为你推荐(歌单墙) → 推荐歌曲(横条) → 我的歌单 / 最近播放 双栏
+// 数据层复用：usePlayer / useApp / library / recent / sync / lxapi，不跑 mock。
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
 import { Icon } from '../theme/Icon';
-import { C, H, SH, shadowStyleOf, webCardShadow } from './hdtokens';
+import { C, H  } from './hdtokens';
 import { HDTouch } from './HDTouch';
 import { HDGrid } from './HDGrid';
-import { Platform } from 'react-native';
 import { usePlayer } from '../state/PlayerProvider';
-const IS_WEB = Platform.OS === 'web';
 import { useApp } from '../state/AppState';
 import { library, type LocalPlaylist } from '../state/library';
 import { getRecents } from '../state/recent';
 import { sync, lxToApp, type UserListsSnapshot } from '../services/sync';
 import { lxapi } from '../services/lxapi';
-import type { SongListMeta } from '../services/server';
+import type { SongListMeta, SongItem } from '../services/server';
 import { toast } from '../components/Dialog';
 import { hdNav } from './hdnav';
 import { cacheStale, cacheSet } from './hdcache';
-import type { SongItem } from '../services/server';
-import { FS, FW, SP } from '../theme/tokens';
+import { FW, SP } from '../theme/tokens';
+import type { ImageSourcePropType } from 'react-native';
+import { FocusBridge } from './HDMain';
+
+import artWarm from '../assets/art/warm.jpg';
+import artVinyl from '../assets/art/vinyl.jpg';
+import artPortrait from '../assets/art/portrait.jpg';
+import artNight from '../assets/art/night.jpg';
+import artSky from '../assets/art/sky.jpg';
+
+const IS_WEB = Platform.OS === 'web';
 
 export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
   const insets = useSafeAreaInsets();
   const { playSong } = usePlayer();
   const { connected, token } = useApp();
+
   const [localPls, setLocalPls] = useState<LocalPlaylist[]>([]);
   const [snap, setSnap] = useState<UserListsSnapshot | null>(null);
   const [recents, setRecents] = useState<SongItem[]>([]);
   const [dailyBusy, setDailyBusy] = useState(false);
-  // 推荐歌单(五源聚合)——lx91:缓存秒开 + 后台刷新(五源聚合上游慢,是首页加载慢主源)
-  const [recPls, setRecPls] = useState<SongListMeta[]>(() => cacheStale<SongListMeta[]>('home.recPls') || []);
-  const [recSource, setRecSource] = useState(() => cacheStale<string>('home.recSource') || '');
 
+  // 推荐歌单（五源聚合，缓存秒出 + 后台刷新）
+  const [recPls, setRecPls] = useState<SongListMeta[]>(() => cacheStale<SongListMeta[]>('home.recPls') || []);
   const [recFail, setRecFail] = useState(false);
+  // 推荐歌曲（热榜前 6），空则整块隐藏对齐 Web
+  const [recSongs, setRecSongs] = useState<SongItem[]>([]);
+  const [homeTab, setHomeTab] = useState<'全部' | '音乐' | '播客'>('全部');
+
   const loadRec = () => {
     setRecFail(false);
     lxapi.songListAuto('', '5', 1, 18).then(r => {
-      setRecPls(r.list); setRecSource(r.source);
-      cacheSet('home.recPls', r.list); cacheSet('home.recSource', r.source);
-    }).catch(() => setRecFail(true)); // 失败不再永远转圈:显示重试入口
+      setRecPls(r.list);
+      cacheSet('home.recPls', r.list);
+    }).catch(() => setRecFail(true));
   };
   useEffect(() => { loadRec(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadRecSongs = async () => {
+    try {
+      const bs = await lxapi.leaderboardBoards('kg');
+      const top = bs.find(b => /500/i.test(b.name)) || bs[0];
+      const list = top ? await lxapi.leaderboardList(top.bangid, 'kg').catch(() => [] as SongItem[]) : [];
+      if (list.length) setRecSongs(list.slice(0, 6));
+    } catch { /* 空态隐藏 */ }
+  };
+  useEffect(() => { loadRecSongs(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = () => {
     setLocalPls(library.all());
     setRecents(getRecents().slice(0, 20));
-    if (token) sync.fetchLists().then(setSnap).catch(() => {}); // lx164:绑定态——离线 fetchLists 回缓存
+    if (token) sync.fetchLists().then(setSnap).catch(() => {});
   };
-  // 挂载拉本地 + connected 就绪(probe 完成)后拉服务器歌单——冷启动 probe 晚于挂载,只拉一次会漏(老板实测我的歌单空)
   useEffect(refresh, [connected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const syncPls = snap?.userList || [];
@@ -69,7 +89,6 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
       : { title: pl.name, songs: pl.songs, meta: `${pl.count} 首 · 同步歌单`, plKey: pl.key });
   };
 
-  // 每日推荐 = kg TOP500 前 30 首即播(真数据,动态找榜)
   const playDaily = async () => {
     if (dailyBusy) return;
     setDailyBusy(true);
@@ -82,7 +101,6 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
     } finally { setDailyBusy(false); }
   };
 
-  // 私人雷达 = 最近播放随机 30 首
   const playRadar = () => {
     if (!recents.length) { toast('还没有播放记录,先去探索几首吧'); onGotoSearch?.(); return; }
     const shuffled = [...recents].sort(() => Math.random() - 0.5).slice(0, 30);
@@ -90,7 +108,6 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
     toast(`私人雷达 · ${shuffled.length} 首`);
   };
 
-  // 批3:氛围快捷卡(夜深人静/华语经典)=关键词搜索即播 30 首
   const playMood = async (kw: string, label: string) => {
     if (dailyBusy) return;
     setDailyBusy(true);
@@ -110,217 +127,218 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
     } catch { toast('歌单内容获取失败'); }
   };
 
+  const localFavCount = localPls.find(p => p.name === '我喜欢的')?.songs.length ?? 0;
+  const favCount = snap && snap.loveList ? snap.loveList.length : localFavCount;
   const hour = new Date().getHours();
   const greet = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
+
+  const picks: { title: string; sub: string; img?: string; fallback: ImageSourcePropType; onPress: () => void }[] = [
+    { title: '私人雷达', sub: '发现新的喜欢', fallback: artWarm, onPress: playRadar },
+    { title: '我的收藏', sub: `${favCount} 首心动`, img: localPls.find(p => p.name === '我喜欢的')?.songs[0]?.img, fallback: artVinyl, onPress: () => hdNav()?.navigate('PlaylistDetail', { localId: 'loves', title: '我喜欢的' }) },
+    { title: '华语经典', sub: '熟悉的好声音', fallback: artPortrait, onPress: () => playMood('华语经典 金曲', '华语经典') },
+    { title: '最近播放', sub: `${recents.length} 首收听记录`, img: recents[0]?.img, fallback: artNight, onPress: () => recents.length ? hdNav()?.navigate('PlaylistDetail', { title: '最近播放', songs: recents, meta: `${recents.length} 首` }) : toast('还没有播放记录,先去探索几首吧') },
+  ];
 
   return (
     <ScrollView
       style={st.screen}
-      contentContainerStyle={{ paddingTop: Math.max(Math.min(insets.top, 16), 14), paddingHorizontal: IS_WEB ? 42 : 26, paddingBottom: 28, gap: SP.section }}
+      contentContainerStyle={{ paddingTop: Math.max(Math.min(insets.top, 16), 14), paddingHorizontal: IS_WEB ? 42 : 31.5, paddingBottom: 28, gap: SP.section }}
       showsVerticalScrollIndicator={false}
     >
-      {/* [产品包HD 批3 1:1] hero:问候36/700/-1 + 副句14 + 右上 MADE FOR YOU 11px/ls2(设计 home-topline 实测) */}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <View>
-          <Text style={st.greet}>{greet}{connected && snap ? ', Mubey' : ''}</Text>
-          <Text style={{ color: C.text2, fontSize: IS_WEB ? 14 : H.font.md, marginTop: 6 }}>从熟悉的旋律，开始今天</Text>
+      {/* intro：问候(大字+副标) + 全部/音乐/播客 pill(独立行;HD 档 small-brand 标记 Web CSS 隐藏,不渲染) */}
+      {/* [1129#5 布局对齐] intro 数值 css/2(TV 物理=web px): h1 26px/副标 12px/pill 36px 胶囊 14px——hd.css home-filters */}
+      <View style={{ gap: 5, marginBottom: 8 }}>
+        <View style={{ gap: 1.5 }}>
+          <Text style={{ color: C.text, fontSize: IS_WEB ? 26 : 13, fontWeight: '600', letterSpacing: -0.4 }}>{greet}</Text>
+          <Text style={{ color: C.text2, fontSize: IS_WEB ? 12 : 6, marginTop: 3 }}>从熟悉的旋律，开始今天</Text>
         </View>
-        <Text style={{ color: C.text3, fontSize: IS_WEB ? 11 : FS.xs, letterSpacing: 2, marginTop: IS_WEB ? 34 : 14 }}>MADE FOR YOU</Text>
-      </View>
-      {/* [产品包HD 批3] pills 42h/r24:on=#F5F5F5 白底黑字 600,off=#232323/#B3B3B3(设计 home-filters 实测) */}
-      <View style={{ flexDirection: 'row', gap: SP.md, marginTop: -6 }}>
-        {([['全部', true], ['音乐', false], ['播客', false]] as [string, boolean][]).map(([label, on]) => (
-          <HDTouch key={label} style={{ paddingHorizontal: 21, height: IS_WEB ? 42 : 44, borderRadius: 24, backgroundColor: on ? '#F5F5F5' : '#232323', alignItems: 'center', justifyContent: 'center' }}
-            focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 24 }}
-            onPress={() => { if (label === '播客') hdNav()?.navigate('Tabs' as never) || hdNav()?.navigate('PodcastTab' as never); }}>
-            <Text style={{ color: on ? C.bg : C.text2, fontSize: IS_WEB ? 16 : H.font.md, fontWeight: on ? '600' : '500' }}>{label}</Text>
-          </HDTouch>
-        ))}
-      </View>
-
-      {/* [产品包HD 批3 1:1] quick-grid:3列×2行 六快捷行卡(设计 quick-card 92h/图92贴角/题20/副12/透明底) */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: IS_WEB ? 12 : SP.md }}>
-        <QuickCard img={recPls[0]?.img} title="每日精选" sub="今天的好音乐" busy={dailyBusy} onPress={playDaily} />
-        <QuickCard img={recPls[1]?.img} title="我的收藏" sub="每一首都很喜欢" heart onPress={() => hdNav()?.navigate('MyFavorites')} />
-        <QuickCard img={recPls[2]?.img} title="私人雷达" sub="发现新的心动" onPress={playRadar} />
-        <QuickCard img={recPls[3]?.img} title="夜深人静" sub="放慢一点节奏" onPress={() => playMood('夜深人静 轻音乐', '夜深人静')} />
-        <QuickCard img={recPls[4]?.img} title="华语经典" sub="熟悉的好声音" onPress={() => playMood('华语经典 金曲', '华语经典')} />
-        <QuickCard img={recPls[5]?.img} title="最近播放" sub="接着上次的旋律" onPress={() => recents.length ? hdNav()?.navigate('PlaylistDetail', { title: '最近播放', songs: recents, meta: `${recents.length} 首` }) : toast('还没有播放记录,先去探索几首吧')} />
-      </View>
-
-      {/* [产品包HD 批3 1:1] 为你打造:mix 双大照片卡 244h/kicker/题29/副14/右下52绿钮(设计 mix-card 实测) */}
-      <Section title="为你打造" hint="每天都有新的好音乐">
-        <View style={{ flexDirection: 'row', gap: IS_WEB ? 18 : SP.big }}>
-          <PhotoCard img={recPls[2]?.img || recPls[0]?.img} badge="NEXTMUSIC SELECT" title="私人雷达" sub="根据你的收听偏好推荐" busy={dailyBusy} onPress={playRadar} />
-          <PhotoCard img={recPls[3]?.img || recPls[1]?.img} badge="NEXTMUSIC SELECT" title="夜深人静" sub="放慢节奏，听见好音乐" onPress={() => playMood('夜深人静 轻音乐', '夜深人静')} />
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          {(['全部', '音乐', '播客'] as const).map(t => (
+            <HDTouch key={t} style={{ paddingHorizontal: 9, height: IS_WEB ? 36 : 18, borderRadius: 999, backgroundColor: homeTab === t ? C.brand : C.surface, alignItems: 'center', justifyContent: 'center' }}
+              focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 999 }}
+              onPress={() => { if (t === '播客') { hdNav()?.navigate('Tabs' as never) || hdNav()?.navigate('PodcastTab' as never); return; } setHomeTab(t); }}>
+              <Text style={{ color: homeTab === t ? '#111214' : C.text2, fontSize: IS_WEB ? 14 : 7, fontWeight: homeTab === t ? '600' : '500' }}>{t}</Text>
+            </HDTouch>
+          ))}
         </View>
-      </Section>
+      </View>
 
-      {/* [产品包HD] 段序对齐:为你打造→最近播放→推荐歌单→我的歌单 */}
-      {recents.length ? (
-        <Section title="最近播放" hint="接着上次的旋律 · 为你打造" more="查看全部" onMore={() => hdNav()?.navigate('PlaylistDetail', { title: '最近播放', songs: recents, meta: `${recents.length} 首` })}>
-          {/* [产品包HD 批3 1:1] recent-track 行卡 3 列:74h/图52方r7/题16/副13(设计 recent-rail 实测,替换批2 横图网格) */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: IS_WEB ? 12 : SP.md }}>
-            {recents.slice(0, 6).map((s, i) => (
-              <HDTouch key={`${s.source}_${s.songmid}_${i}`} style={{ width: '31.5%', minHeight: IS_WEB ? 74 : 64, flexDirection: 'row', alignItems: 'center', gap: IS_WEB ? 13 : SP.md, padding: IS_WEB ? 10 : 8, borderRadius: 10, backgroundColor: C.surface }}
-                focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 10 }} onPress={() => playSong(s, recents)}>
-                <View style={{ width: IS_WEB ? 52 : 44, height: IS_WEB ? 52 : 44, borderRadius: 7, overflow: 'hidden', backgroundColor: C.inset }}>
-                  {s.img ? <Image source={{ uri: s.img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="music" size={16} color={C.text3} /></View>}
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: C.text, fontSize: IS_WEB ? 16 : H.font.lg, fontWeight: FW.semibold }} numberOfLines={1}>{s.name}</Text>
-                  <Text style={{ color: '#999999', fontSize: IS_WEB ? 13 : H.font.sm, marginTop: 3 }} numberOfLines={1}>{s.singer}</Text>
-                </View>
-              </HDTouch>
-            ))}
+      {/* [1129#9 1:1 web daily-feature] 高216/r17/kicker11/h2 36·600 ls-.055/p14/遮罩 90°渐变——css/2 */}
+      <View style={{ flexDirection: 'row', gap: IS_WEB ? 16 : 6 }}>
+        <HDTouch activeOpacity={0.92} onPress={playDaily} zoom={1.01}
+          focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 8.5 }}
+          style={{ flex: 1.45, height: IS_WEB ? 216 : 108, borderRadius: IS_WEB ? 17 : 8.5, overflow: 'hidden', backgroundColor: '#063e45', borderWidth: 1, borderColor: 'rgba(219,231,217,.08)' }}>
+          {recPls[0]?.img ? <Image source={{ uri: recPls[0].img }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" /> : <Image source={artSky} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />}
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(9,37,29,.80)' }} />
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingTop: IS_WEB ? 25 : 12.5, paddingLeft: IS_WEB ? 28 : 14, paddingBottom: IS_WEB ? 62 : 31 }}>
+            <Text style={{ color: '#D8E7DE', fontSize: IS_WEB ? 11 : 5.5, letterSpacing: 1 }}>{dailyBusy ? '正在准备今天的音乐…' : '每天更新 · 好音乐精选'}</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: IS_WEB ? 36 : 18, fontWeight: '600', letterSpacing: -1, marginTop: IS_WEB ? 10 : 5 }}>每日精选</Text>
+            <Text style={{ color: '#E2E9E3', fontSize: IS_WEB ? 14 : 7, marginTop: 4 }}>让好音乐，成为今天的好心情。</Text>
           </View>
-        </Section>
-        ) : null}
-      <Section title="推荐歌单" hint={recSource ? `五源聚合 · ${recSource}` : '五源聚合'} more="更多" onMore={() => onGotoSearch?.()}>
+          {/* [1129#9] web daily-play: 底25左28 minH34 r20 pad0/16 字11·650 bg=brand(绿) */}
+          <View style={{ position: 'absolute', left: IS_WEB ? 28 : 14, bottom: IS_WEB ? 25 : 12.5, flexDirection: 'row', alignItems: 'center', gap: IS_WEB ? 7 : 3.5, height: IS_WEB ? 34 : 17, paddingHorizontal: IS_WEB ? 16 : 8, borderRadius: 999, backgroundColor: C.brand }}>
+            {dailyBusy ? <ActivityIndicator size="small" color={C.onBrand} /> : <Icon name="play" size={IS_WEB ? 13 : 6.5} active color={C.onBrand} />}
+            <Text style={{ color: C.onBrand, fontSize: IS_WEB ? 11 : 5.5, fontWeight: '600' }}>播放精选</Text>
+          </View>
+        </HDTouch>
+        {/* [1129#9] web listening-picks grid 2 列 gap12 css/2 */}
+        <View style={{ flex: 1, gap: IS_WEB ? 14 : 6 }}>
+          <View style={{ flex: 1, flexDirection: 'row', gap: IS_WEB ? 14 : 6 }}>
+            <ListeningPick pick={picks[0]} tone={0} />
+            <ListeningPick pick={picks[1]} tone={1} />
+          </View>
+          <View style={{ flex: 1, flexDirection: 'row', gap: IS_WEB ? 14 : 6 }}>
+            <ListeningPick pick={picks[2]} tone={2} />
+            <ListeningPick pick={picks[3]} tone={3} />
+          </View>
+        </View>
+      </View>
+
+      {/* 为你推荐：歌单墙 */}
+      <Section title="为你推荐" more="更多" onMore={() => onGotoSearch?.()}>
         {recPls.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginLeft: -24, marginRight: -14 }} contentContainerStyle={{ gap: SP.xl, paddingLeft: 26, paddingRight: 12, paddingTop: IS_WEB ? 10 : 6, paddingBottom: IS_WEB ? 26 : 16 }}>
-            {recPls.slice(0, 10).map(pl => (
-              IS_WEB ? (
-                <PlCardWeb key={`${pl.source}_${pl.id}`} width={148} pl={pl} onOpen={() => openRecPl(pl)} onPlay={() => openRecPl(pl)} />
-              ) : (
-              <HDTouch key={`${pl.source}_${pl.id}`} style={[st.plCard, { width: 148 }, shadowStyleOf(pl.name)]} zoom={1.06} onPress={() => openRecPl(pl)}>
-                {pl.img
-                  ? <Image source={{ uri: pl.img }} style={st.plArt} />
-                  : <View style={[st.plArt, { backgroundColor: C.inset, alignItems: 'center', justifyContent: 'center' }]}><Icon name="music" size={18} color={C.text3} /></View>}
-                <View style={st.plTexts}>
-                  <Text style={st.plName} numberOfLines={1}>{pl.name}</Text>
-                  <Text style={st.recSub} numberOfLines={1}>{pl.author || (pl.play_count ? `▶ ${pl.play_count}` : '')}</Text>
-                </View>
-              </HDTouch>
-              )
-            ))}
-          </ScrollView>
-        ) : (
-          <View style={st.empty}>
-            <Text style={st.emptyText}>{recFail ? '推荐歌单加载失败 · 音源无响应' : '推荐歌单加载中…'}</Text>
-            {recFail ? <HDTouch style={st.retryBtn} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 999 }} onPress={loadRec}>
-              <Text style={st.retryText}>重试</Text>
-            </HDTouch> : null}
-          </View>
-        )}
-      </Section>
-
-      {/* 我的歌单(批3:wall 5列@1920/3列@1280——min 251 实测对设计 product-wall 断点) */}
-      <Section title="我的歌单" hint={`${playlists.length} 个`} more="更多" onMore={() => hdNav()?.navigate('ImportPlaylist')}>
-        {playlists.length ? (
-          <HDGrid min={251}>
-            {playlists.slice(0, 10).map(pl => (
-              IS_WEB ? (
-                <PlCardWeb key={pl.key} pl={pl} onOpen={() => openPl(pl)} onPlay={() => { if (pl.songs?.length) playSong(pl.songs[0], pl.songs); }} />
-              ) : (
-              <HDTouch key={pl.key} style={[st.plCard, shadowStyleOf(pl.name)]} zoom={1.06} onPress={() => openPl(pl)}>
-                <View style={{ position: 'relative' }}>
-                  {pl.img
-                    ? <Image source={{ uri: pl.img }} style={st.plArt} />
-                    : <View style={[st.plArt, { backgroundColor: C.inset, alignItems: 'center', justifyContent: 'center' }]}><Icon name="music" size={18} color={C.text3} /></View>}
-                  <View style={st.plCount}><Text style={[st.plCountText, { color: '#FFFFFF' }]}>▶ {pl.count}</Text></View>
-                </View>
-                <View style={st.plTexts}>
-                  <Text style={st.plName} numberOfLines={1}>{pl.name}</Text>
-                </View>
-              </HDTouch>
-              )
+          <HDGrid min={IS_WEB ? 184 : 138} gap={IS_WEB ? 13 : 6.5} maxCols={4}>
+            {recPls.slice(0, 8).map(pl => (
+              <RecommendCard key={pl.source + '_' + pl.id} pl={pl} onOpen={() => openRecPl(pl)} onPlay={() => openRecPl(pl)} />
             ))}
           </HDGrid>
         ) : (
-          <HDTouch style={st.empty} onPress={() => onGotoSearch?.()}>
-            <Icon name="search" size={16} color={C.text3} />
-            <Text style={st.emptyText}>还没有歌单 —— 去「探索」搜索,或连接服务器同步</Text>
-          </HDTouch>
+          <View style={st.empty}>
+            <Text style={st.emptyText}>{recFail ? '推荐歌单加载失败 · 音源无响应' : '推荐歌单加载中…'}</Text>
+            {recFail ? <HDTouch style={st.retryBtn} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 999 }} onPress={loadRec}><Text style={st.retryText}>重试</Text></HDTouch> : null}
+          </View>
         )}
       </Section>
-                       <FocusBridge active />
-      </ScrollView>
+
+      {/* 推荐歌曲:rail-x 窄卡墙(对齐 Web recommend-songs:封面 100% 宽 aspect1.08 贴边,时长右上,下歌名/歌手) */}
+      {recSongs.length ? (
+        <Section title="推荐歌曲" more="更多" onMore={() => onGotoSearch?.()}>
+          <HDGrid min={IS_WEB ? 184 : 138} gap={IS_WEB ? 14 : 10.5} maxCols={6}>
+            {recSongs.map((s, i) => <SongCard key={s.source + '_' + s.songmid + '_' + i} s={s} onPress={() => playSong(s, recSongs)} />)}
+          </HDGrid>
+        </Section>
+      ) : null}
+
+      {/* 我的歌单 / 最近播放 双栏 */}
+      <View style={{ flexDirection: 'row', gap: IS_WEB ? 28 : 21, marginTop: IS_WEB ? 12 : 9 }}>
+        <View style={{ flex: 3, gap: SP.lg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SP.sm }}>
+            <Text style={st.secTitle}>我的歌单</Text>
+            <View style={{ flex: 1 }} />
+            <HDTouch style={{ paddingVertical: 2, paddingHorizontal: 5 }} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 8 }} onPress={() => hdNav()?.navigate('MyLibrary' as never)}><Text style={st.secMore}>查看全部 ›</Text></HDTouch>
+          </View>
+          <View style={{ flexDirection: 'row', gap: IS_WEB ? 12 : 9 }}>
+            <MiniPlaylist heart name="我喜欢的" count={favCount} img={localPls.find(p => p.name === '我喜欢的')?.songs[0]?.img} onPress={() => hdNav()?.navigate('PlaylistDetail', { localId: 'loves', title: '我喜欢的' })} />
+            {playlists.slice(0, 3).map(pl => <MiniPlaylist key={pl.key} name={pl.name} count={pl.count} img={pl.img} onPress={() => openPl(pl)} />)}
+          </View>
+        </View>
+        <View style={{ flex: 3, gap: SP.lg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SP.sm }}>
+            <Text style={st.secTitle}>最近播放</Text>
+            <View style={{ flex: 1 }} />
+            <HDTouch style={{ paddingVertical: 2, paddingHorizontal: 5 }} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 8 }} onPress={() => recents.length && hdNav()?.navigate('PlaylistDetail', { title: '最近播放', songs: recents, meta: `${recents.length} 首` })}><Text style={st.secMore}>全部记录 ›</Text></HDTouch>
+          </View>
+          {recents.length ? (
+            <View style={{ gap: 4 }}>
+              {recents.slice(0, 3).map((s, i) => <SongEntry key={s.source + '_' + s.songmid + '_' + i} s={s} onPress={() => playSong(s, recents)} />)}
+            </View>
+          ) : (
+            <View style={{ minHeight: IS_WEB ? 110 : 82.5, borderRadius: 15, backgroundColor: C.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,.05)', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14 }}>
+              <Icon name="music" size={20} color={C.text3} />
+              <Text style={{ color: C.text, fontSize: IS_WEB ? 15 : 11.25, fontWeight: '600' }}>从一首喜欢的歌开始</Text>
+              <Text style={{ color: C.text3, fontSize: IS_WEB ? 12 : 9 }}>听过的音乐，会在这里等你</Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      <FocusBridge active />
+    </ScrollView>
   );
 }
 
-// 桌面 BigCard:渐变 + 左徽标 + 标题/副标题 + 右圆钮
-// v6(老板反馈):选中环圆角要比卡片圆角大(卡片 R=11,环=13)——描边画在卡边界外 2px,圆角同步 +2 才贴着弯过去
-// v1.2.5 桌面:web 加高(104)+彩色弥散投影+hover 上浮(主题/投影跟色系);TV 分支尺寸不变
-/** [产品包HD 批3 1:1] PhotoCard=mix 大照片卡:244h/r14/kicker 11px 底部/题29-700/副14/右下52绿钮 right23 bottom25(设计 mix-card 实测) */
-function PhotoCard({ img, badge, title, sub, onPress, busy, wide }: { img?: string; badge: string; title: string; sub: string; onPress: () => void; busy?: boolean; wide?: boolean }) {
-  const fallback = ['#3B2F6F', '#24483F'] as [string, string];
+// [1129 对齐 Web quick-card] 四色 tint:web nth-child 1-4 的 --quick-tint(#343c2f/#47303b/#3f354d/#293d47)
+const PICK_TINTS = ['#343c2f', '#47303b', '#3f354d', '#293d47'];
+// [1129#9 1:1 web listening-pick] b15·600/small10 #ffffffc4/封面58 r10——css/2
+function ListeningPick({ pick, tone }: { pick: { title: string; sub: string; img?: string; fallback: ImageSourcePropType; onPress: () => void }; tone?: number }) {
   return (
-    <HDTouch activeOpacity={0.9} onPress={onPress} zoom={1.02}
-      focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 14 }}
-      style={[{ height: IS_WEB ? 244 : 170, borderRadius: 14, overflow: 'hidden' }, wide ? { width: '100%' as const } : { flex: 1 }]}>
-      {img ? (
-        <Image source={{ uri: img }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />
-      ) : (
-        <LinearGradient colors={fallback} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      )}
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,.22)' }} />
-      <LinearGradient colors={['rgba(0,0,0,0.03)', 'rgba(0,0,0,0.13)', 'rgba(0,0,0,0.79)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <View style={{ position: 'absolute', bottom: 25, left: 25, right: 90, gap: 7 }}>
-        <Text style={{ color: '#FFFFFF', fontSize: 11, letterSpacing: 1, fontWeight: '600' }}>{badge}</Text>
-        <Text style={{ color: '#FFFFFF', fontSize: IS_WEB ? 29 : 22, fontWeight: FW.heavy, lineHeight: IS_WEB ? 38 : 30 }} numberOfLines={1}>{title}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: IS_WEB ? 14 : H.font.sm }} numberOfLines={1}>{sub}</Text>
+    <HDTouch activeOpacity={0.92} onPress={pick.onPress} zoom={1.01}
+      focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 7.5 }}
+      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: IS_WEB ? 18 : 9, paddingRight: IS_WEB ? 16 : 8, paddingVertical: IS_WEB ? 17 : 8.5, borderRadius: 7.5, backgroundColor: PICK_TINTS[tone ?? 0] || C.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,.05)' }}>
+      <View style={{ flex: 1, minWidth: 0, gap: IS_WEB ? 8 : 4 }}>
+        <Text style={{ color: C.text, fontSize: IS_WEB ? 15 : 7.5, fontWeight: '600' }} numberOfLines={1}>{pick.title}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.77)', fontSize: IS_WEB ? 10 : 5 }} numberOfLines={1}>{pick.sub}</Text>
       </View>
-      <View style={{ position: 'absolute', right: 23, bottom: 25, width: 52, height: 52, borderRadius: 26, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' }}>
-        {busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="play" size={22} active color={C.onBrand} />}
+      <View style={{ width: IS_WEB ? 58 : 29, height: IS_WEB ? 58 : 29, borderRadius: IS_WEB ? 10 : 5, overflow: 'hidden', backgroundColor: C.elev, alignItems: 'center', justifyContent: 'center' }}>
+        {pick.img ? <Image source={{ uri: pick.img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          : <Image source={pick.fallback} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
       </View>
     </HDTouch>
   );
 }
 
-/** [产品包HD 批3 1:1] QuickCard:快捷行卡——92h/图92贴左角r8/题20-600/副12/透明底(设计 quick-card 实测);
- *  heart=「我的收藏」卡心形角标(#FF5A76) */
-function QuickCard({ img, title, sub, onPress, busy, heart }: { img?: string; title: string; sub: string; onPress: () => void; busy?: boolean; heart?: boolean }) {
+// [1129#7 1:1 web product-wall .card(HD 素卡)] 透明底/无边框/cv aspect1 radius10/nm 14px·550/ar 11px——css/2
+function RecommendCard({ pl, onOpen }: { pl: SongListMeta; onOpen: () => void; onPlay?: () => void }) {
   return (
-    <HDTouch activeOpacity={0.9} onPress={onPress} zoom={1.01}
+    <HDTouch activeOpacity={0.95} onPress={onOpen} zoom={1.01}
       focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 10 }}
-      style={{ width: '31.5%', minHeight: IS_WEB ? 92 : 72, flexDirection: 'row', alignItems: 'center', borderRadius: 10, overflow: 'hidden' }}>
-      <View style={{ width: IS_WEB ? 92 : 72, height: IS_WEB ? 92 : 72, backgroundColor: C.surface2, borderTopLeftRadius: 8, borderBottomLeftRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-        {img ? <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Icon name="music" size={22} color={C.text3} />}
-        {/* 批3补:quick-heart 角标覆盖图上(设计 absolute left 24 top 24 → 图区,#FF5A76) */}
-        {heart ? <View style={{ position: 'absolute', top: IS_WEB ? 32 : 24, left: IS_WEB ? 32 : 24 }}><Icon name="heart" size={16} color="#FF5A76" active /></View> : null}
+      style={{ flex: 1, borderRadius: 10, backgroundColor: 'transparent', paddingBottom: IS_WEB ? 8 : 4 }}>
+      <View style={{ width: '100%', aspectRatio: 1, borderRadius: IS_WEB ? 10 : 5, overflow: 'hidden', backgroundColor: C.elev, alignItems: 'center', justifyContent: 'center' }}>
+        {pl.img ? <Image source={{ uri: pl.img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Icon name="music" size={20} color={C.text3} />}
       </View>
-      <View style={{ flex: 1, minWidth: 0, paddingHorizontal: IS_WEB ? 16 : 12, gap: 4 }}>
-        <Text style={{ color: C.text, fontSize: IS_WEB ? 20 : H.font.xl, fontWeight: '600' }} numberOfLines={1}>{title}</Text>
-        <Text style={{ color: C.text2, fontSize: IS_WEB ? 12 : FS.xs }} numberOfLines={1}>{sub}</Text>
-      </View>
-      {/* 批3补:quick-arrow 尾箭头(设计 #666 18px) */}
-      <View style={{ marginRight: IS_WEB ? 12 : 8, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="chevronright" size={IS_WEB ? 18 : 14} color="#666666" />
-      </View>
-      {busy ? <ActivityIndicator size="small" color={C.brand} style={{ marginRight: 14 }} /> : null}
+      <Text style={{ color: C.text, fontSize: IS_WEB ? 14 : 7, fontWeight: '500', marginTop: IS_WEB ? 10 : 5, paddingHorizontal: IS_WEB ? 8 : 4 }} numberOfLines={1}>{pl.name}</Text>
+      <Text style={{ color: C.text3, fontSize: IS_WEB ? 11 : 5.5, marginTop: IS_WEB ? 6 : 3, paddingHorizontal: IS_WEB ? 8 : 4 }} numberOfLines={1}>{pl.author || pl.source || '推荐歌单'}{pl.total ? ` · ${pl.total} 首` : ''}</Text>
     </HDTouch>
   );
 }
 
-function BigCard({ colors, badge, title, sub, onPress, busy, wide }: { colors: [string, string]; badge: string; title: string; sub: string; onPress: () => void; busy?: boolean; wide?: boolean }) { // [产品包HD] wide=SELECT 全宽款(批2 起被 PhotoCard 替代调用)
-  const [hov, setHov] = useState(false);
-  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const elRef = useRef<React.ComponentRef<typeof View> | null>(null); // v3.28:ref 实例类型
-  useEffect(() => {
-    const el = elRef.current as unknown as HTMLElement | null;
-    if (el && el.classList) el.classList.add('nm-card');
-  }, []);
-  const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255})`; };
-  const webSh: Record<string, unknown> | null = null; // 1028 老板令(去投影):双大卡彩色 hover 影退役(与全站去投影令一致)
+function MiniPlaylist({ img, name, count, heart, onPress }: { img?: string; name: string; count: number; heart?: boolean; onPress: () => void }) {
   return (
-    <HDTouch activeOpacity={0.9} onPress={onPress} zoom={1.04}
-      ref={elRef as never}
-      focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: H.radius.card + 2 }}
-      style={{ flex: 1, height: IS_WEB ? 104 : 88, borderRadius: H.radius.card, ...(IS_WEB ? st.bigCardWeb : {}), ...(webSh || {}), ...(hov && IS_WEB ? { transform: [{ translateY: -3 }] } : {}) }}
-      {...(IS_WEB ? { onHoverIn: () => { t.current && clearTimeout(t.current); t.current = setTimeout(() => setHov(true), 80); }, onHoverOut: () => { t.current && clearTimeout(t.current); setHov(false); } } as Record<string, unknown> : {})}>
-      <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.bigBg} />
-      <View style={st.big}>
-        {/* 1028 老板令(彩色卡恒白·终局修):行内恒白叠加——无论样式层哪层被主题污染,最终恒白(DOM 实证定位) */}
-        <Text style={[st.bigBadge, { color: '#ffffffcc' }]}>{badge}</Text>
-        <View style={{ flex: 1, minWidth: 0, paddingRight: 6 }}>
-          <Text style={[st.bigTitle, { color: '#FFFFFF' }]} numberOfLines={1}>{title}</Text>
-          <Text style={[st.bigSub, { color: '#ffffffa8' }]} numberOfLines={1}>{sub}</Text>
-        </View>
-        <View style={st.bigPlay}>
-          {busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="play" size={11} color="#fff" />}
-        </View>
+    <HDTouch activeOpacity={0.95} onPress={onPress} zoom={1.02}
+      focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 15 }}
+      style={{ flex: 1, borderRadius: 15, backgroundColor: C.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,.05)', overflow: 'hidden' }}>
+      <View style={{ position: 'relative', height: IS_WEB ? 79 : 59.25, backgroundColor: C.elev, alignItems: 'center', justifyContent: 'center' }}>
+        {img ? <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Icon name="music" size={20} color={C.text3} />}
+        {heart ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.25)' }}><Icon name="heart" size={IS_WEB ? 22 : 16.5} color="#FFFFFF" active /></View> : null}
       </View>
+      <View style={{ paddingLeft: IS_WEB ? 13 : 9.75, paddingRight: IS_WEB ? 13 : 9.75, paddingTop: IS_WEB ? 11 : 8.25, paddingBottom: IS_WEB ? 13 : 9.75, gap: 6 }}>
+        <Text style={{ color: C.text, fontSize: IS_WEB ? 14 : 10.5, fontWeight: '600' }} numberOfLines={1}>{name}</Text>
+        <Text style={{ color: C.text2, fontSize: IS_WEB ? 12 : 9 }} numberOfLines={1}>{count} 首歌曲</Text>
+      </View>
+    </HDTouch>
+  );
+}
+
+function SongCard({ s, onPress }: { s: SongItem; onPress: () => void }) {
+  return (
+    <HDTouch activeOpacity={0.95} onPress={onPress} zoom={1.02}
+      focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 12 }}
+      style={{ flex: 1, borderRadius: 15, backgroundColor: C.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,.05)', padding: 6, paddingBottom: 8 }}>
+      <View style={{ position: 'relative' }}>
+        <View style={{ width: '100%', aspectRatio: 1.08, borderRadius: 0, overflow: 'hidden', backgroundColor: C.elev, alignItems: 'center', justifyContent: 'center' }}>
+          {s.img ? <Image source={{ uri: s.img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Icon name="music" size={22} color={C.text3} />}
+        </View>
+        {s.interval ? <Text style={{ position: 'absolute', right: 5, top: 5, color: '#FFFFFF', fontSize: H.font.xs, fontVariant: ['tabular-nums'], backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 5, paddingHorizontal: 5, paddingVertical: 2 }}>{s.interval}</Text> : null}
+      </View>
+      <Text style={{ color: C.text, fontSize: IS_WEB ? 14 : 10.5, fontWeight: '600', marginTop: 8 }} numberOfLines={1}>{s.name}</Text>
+      <Text style={{ color: C.text3, fontSize: IS_WEB ? 12 : 9, marginTop: 4 }} numberOfLines={1}>{s.singer}</Text>
+    </HDTouch>
+  );
+}
+
+function SongEntry({ s, onPress }: { s: SongItem; onPress: () => void }) {
+  return (
+    <HDTouch activeOpacity={0.9} onPress={onPress}
+      focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 12 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: IS_WEB ? 44 : 33, padding: IS_WEB ? 8 : 6, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,.05)' }}>
+      <View style={{ width: IS_WEB ? 40 : 30, height: IS_WEB ? 40 : 30, borderRadius: 6, overflow: 'hidden', backgroundColor: C.elev, alignItems: 'center', justifyContent: 'center' }}>
+        {s.img ? <Image source={{ uri: s.img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Icon name="music" size={12} color={C.text3} />}
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <Text style={{ color: C.text, fontSize: IS_WEB ? 14 : 10.5, fontWeight: '600' }} numberOfLines={1}>{s.name}</Text>
+        <Text style={{ color: C.text2, fontSize: IS_WEB ? 12 : 9 }} numberOfLines={1}>{s.singer}</Text>
+      </View>
+      {s.interval ? <Text style={{ color: C.text3, fontSize: H.font.sm, fontVariant: ['tabular-nums'], minWidth: 34, textAlign: 'right' }}>{s.interval}</Text> : null}
     </HDTouch>
   );
 }
@@ -332,7 +350,7 @@ function Section({ title, hint, more, onMore, children }: { title: string; hint?
         <Text style={st.secTitle}>{title}</Text>
         {hint ? <Text style={st.secHint}>{hint}</Text> : null}
         <View style={{ flex: 1 }} />
-        {more ? <HDTouch style={{ paddingVertical: 2, paddingHorizontal: 5 }} focusStyle={{ borderWidth: 1.5, borderColor: C.brand, borderRadius: 6 }} onPress={onMore}><Text style={st.secMore}>{more} ›</Text></HDTouch> : null}
+        {more ? <HDTouch style={{ paddingVertical: 2, paddingHorizontal: 5 }} focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 8 }} onPress={onMore}><Text style={st.secMore}>{more} ›</Text></HDTouch> : null}
       </View>
       {children}
     </View>
@@ -343,87 +361,9 @@ const st = StyleSheet.create({
   retryBtn: { marginTop: 10, borderRadius: 999, paddingHorizontal: 20, height: 30, backgroundColor: C.elev, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   retryText: { color: C.text2, fontSize: H.font.sm },
   screen: { flex: 1, backgroundColor: C.bg },
-  // 批3:设计 h1 36/700/-1px
-  greet: { color: C.text, fontSize: IS_WEB ? 36 : H.font.hero, fontWeight: FW.heavy, letterSpacing: -1 },
-  bigBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: H.radius.card },
-  // v1.2.6:web 圆角真修——react-native-linear-gradient 在 RNW 不吃 borderRadius(实测卡角方形),
-  // 卡根 overflow hidden 直接裁(老板:每日推荐/私人雷达圆角没有了);TV 不动(原生正常)
-  bigCardWeb: { overflow: 'hidden' as const, borderRadius: 12 },
-  big: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, gap: SP.xxl, borderRadius: H.radius.card },
-  bigBadge: { color: '#ffffffcc', fontSize: FS.sm, fontWeight: FW.bold, opacity: 0.9 }, // [1012 回滚] 渐变卡=自含深色面,白字系为设计意图(audit 把透明渐变下的页面底误判成卡片底) // 数字退层级(原 18px 压过标题)
-  bigTitle: { color: C.white, fontSize: H.font.xl, fontWeight: FW.heavy, letterSpacing: -.3 },
-  bigSub: { color: '#ffffffa8', fontSize: H.font.sm, marginTop: 2 }, // [1012 回滚] 同上
-  bigPlay: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(0,0,0,.35)' },
-  // 批3:设计 22/650/-0.5
   secTitle: { color: C.text, fontSize: IS_WEB ? 22 : H.font.xl, fontWeight: FW.bold, letterSpacing: -0.5 },
   secHint: { color: C.text3, fontSize: H.font.xs },
   secMore: { color: C.brand, fontSize: H.font.sm },
-  // v6(老板反馈):环必须贴附卡片几何——环宽=封面宽(去水平 padding),环圆角=封面圆角+2(描边外扩 2px,圆角同步外放才不显小)
-  recCard: { width: 92, gap: SP.xs, paddingBottom: 4, borderRadius: 9, backgroundColor: C.surface }, // lx98:去 overflow(米电视丢重绘=内容消失);圆角由封面自带
-  recArt: { width: '100%', aspectRatio: 1, borderRadius: 9 },
-  recName: { color: C.text, fontSize: H.font.xs, fontWeight: FW.medium },
-  recSub: { color: C.text3, fontSize: FS.xs },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.xl },
-  // 卡片内文字离边留气口(老板反馈:文字太贴边,左右和底部缺 padding)
-  plCard: { width: '100%', gap: SP.sm, paddingBottom: 7, borderRadius: 12, backgroundColor: C.surface },
-  plCardSm: { gap: SP.xs, paddingBottom: 4 },
-  plMask: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,.38)', borderTopLeftRadius: 12, borderTopRightRadius: 12 }, // 跟随封面容器高度(原写死 126,响应式卡宽≠126 时遮罩短一截)
-  plPlay: { position: 'absolute', right: 7, bottom: 7, width: 44, height: 44, borderRadius: 22, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' }, // lx98:去 overflow;顶角由封面带
-  plArt: { width: '100%', aspectRatio: 1, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
-  plCount: { position: 'absolute', bottom: 5, right: 5, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1, height: 16, justifyContent: 'center' }, // 显式高度防 absolute 拉伸(zoom 下胶囊曾撑满封面高)
-  plCountText: { color: C.white, fontSize: FS.xs },
-  plCountWeb: { top: 6, right: 6, bottom: undefined, borderRadius: 999, paddingHorizontal: 6, backgroundColor: 'rgba(0,0,0,.58)', height: 18, justifyContent: 'center' },
-  plName: { color: C.text, fontSize: H.font.sm, fontWeight: FW.semibold },
-  plArtFull: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  plVeil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 9 },
-  plTextsOverlay: { position: 'absolute', left: 8, right: 8, bottom: 7 },
-  plNameOnArt: { color: C.white, fontSize: H.font.sm, fontWeight: FW.bold },
-  recSubOnArt: { color: '#FFFFFFCC', fontSize: FS.xs },
-  plTexts: { alignSelf: 'stretch', paddingHorizontal: 8, gap: SP.xs },
   empty: { height: 64, borderRadius: H.radius.card, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', gap: SP.md, flexDirection: 'row', paddingHorizontal: 14 },
   emptyText: { color: C.text3, fontSize: H.font.sm },
 });
-
-
-// v1.2.4 D1 A1b + v1.2.5 视觉保真(仅 web):歌单卡——彩色弥散投影(RNW 靠 shadow* 四件套,
-// shadowStyleOf 的 elevation 在 web 不渲染)+hover 上浮/投影加深(.nm-card CSS 过渡)+封面遮罩+
-// 右下 44px 绿圆播放钮(150ms ease-out 上浮);点钮=播放全部,点卡其余=进详情。TV 不渲染本组件
-function PlCardWeb({ pl, width, compact, onOpen, onPlay }: { pl: { name: string; img?: string; count?: number; author?: string; play_count?: string }; width?: number; compact?: boolean; onOpen: () => void; onPlay: () => void }) {
-  const [hov, setHov] = useState(false);
-  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const elRef = useRef<React.ComponentRef<typeof View> | null>(null); // v3.28:ref 实例类型 // RNW View ref=DOM(坑131)——挂 .nm-card 过渡类
-  const maskRef = useRef<React.ComponentRef<typeof View> | null>(null) // v3.28:ref 实例类型; // v1.2.11 动效规范:遮罩/播放钮 150ms ease(原为瞬变)
-  const playRef = useRef<React.ComponentRef<typeof View> | null>(null) // v3.28:ref 实例类型;
-  useEffect(() => {
-    const el = elRef.current as unknown as HTMLElement | null;
-    if (el && el.classList) el.classList.add('nm-card');
-    for (const r of [maskRef, playRef]) {
-      const c = r.current as unknown as HTMLElement | null;
-      if (c && c.style) c.style.transition = 'opacity .15s ease, transform .15s ease';
-    }
-  }, []);
-  const shadow = webCardShadow(pl.name || 'pl', hov);
-  return (
-    <HDTouch
-      ref={elRef as never}
-      style={[st.plCard, compact && st.plCardSm, width != null && { width }, shadow, hov && { transform: [{ translateY: -3 }, { scale: 1.02 }] }]}
-      zoom={1.06} onPress={onOpen}
-      {...({ onHoverIn: () => { t.current && clearTimeout(t.current); t.current = setTimeout(() => setHov(true), 80); }, onHoverOut: () => { t.current && clearTimeout(t.current); setHov(false); } } as Record<string, unknown>)}>
-      <View style={{ position: 'relative' }}>
-        {pl.img
-          ? <Image source={{ uri: pl.img }} style={st.plArt} />
-          : <View style={[st.plArt, { backgroundColor: C.inset, alignItems: 'center', justifyContent: 'center' }]}><Icon name="music" size={18} color={C.text3} /></View>}
-        {pl.count != null ? <View style={[st.plCount, IS_WEB && st.plCountWeb]}><Text style={[st.plCountText, { color: '#FFFFFF' }]}>▶ {pl.count}</Text></View> : null}
-        {/* A1b 遮罩+播放钮(compact 模式 32px,标准 44px) */}
-        <View ref={maskRef} pointerEvents={hov ? 'auto' : 'none'} style={[st.plMask, { opacity: hov ? 1 : 0 }]} />
-        <HDTouch ref={playRef} style={[st.plPlay, compact && { width: 32, height: 32, borderRadius: 16 }, { opacity: hov ? 1 : 0, transform: [{ translateY: hov ? 0 : 6 }] }]} onPress={onPlay}>
-          <Icon name="play" size={compact ? 13 : 17} color={C.onBrand} />
-        </HDTouch>
-      </View>
-      <View style={st.plTexts}>
-        <Text style={st.plName} numberOfLines={1}>{pl.name}</Text>
-        {pl.author || pl.play_count ? <Text style={st.recSub} numberOfLines={1}>{pl.author || (pl.play_count ? `▶ ${pl.play_count}` : '')}</Text> : null}
-      </View>
-    </HDTouch>
-  );
-}

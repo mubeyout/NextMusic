@@ -10,46 +10,15 @@ import LinearGradient from 'react-native-linear-gradient';
 import { NM2_CSS } from '../hdnext/style';
 import * as NMC from './nmcss';
 
-// 显式转发 RN API，避免 `export *` 把真实 View/Text/Pressable 覆盖掉本地垫片实现。
-export const Platform = RN.Platform;
-export const Dimensions = RN.Dimensions;
-export const PixelRatio = RN.PixelRatio;
-export const StyleSheet = RN.StyleSheet;
-export const NativeModules = RN.NativeModules;
-export const findNodeHandle = RN.findNodeHandle;
-export const useColorScheme = RN.useColorScheme;
-export const useWindowDimensions = RN.useWindowDimensions;
-export const Appearance = RN.Appearance;
-export const Linking = RN.Linking;
-export const BackHandler = RN.BackHandler;
-export const Keyboard = RN.Keyboard;
-export const Animated = RN.Animated;
-export const Easing = RN.Easing;
-export const I18nManager = RN.I18nManager;
-export const DeviceEventEmitter = RN.DeviceEventEmitter;
-export const ScrollView = React.forwardRef((p: any, ref: any) => <RN.ScrollView ref={ref} {...p} focusable={false} />);
-export const ActivityIndicator = RN.ActivityIndicator;
-export const RefreshControl = RN.RefreshControl;
-export const FlatList = RN.FlatList;
-export const SectionList = RN.SectionList;
-export const VirtualizedList = RN.VirtualizedList;
-export const TouchableOpacity = RN.TouchableOpacity;
-export type { ImageSourcePropType, StyleProp, ViewStyle, TextStyle, ImageStyle, ColorValue, DimensionValue } from 'react-native';
+export * from 'react-native';
 
 const K = 1 / (RN.PixelRatio.get() || 1);
 const W = RN.Dimensions.get('window').width / K;
-let E = NMC.build(NM2_CSS);
-/**
- * [1204 车机] 追加样式层：车机 CSS 覆写（carcss.ts）。规则自带 [data-nm2="shell"][data-variant="car"] 祖先作用域，
- * HD/网页形态不命中，行为不变。须在首次渲染前调用（CarShell 模块加载时）。
- */
-export function setNm2ExtraCss(css) { E = NMC.build(NM2_CSS + (css ? '\n' + css : '')); }
+const E = NMC.build(NM2_CSS);
 const ABS = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 };
-// K/w 可被 Nm2Viewport 覆写：车机画布是固定 720 高的逻辑画布（整体 transform 缩放），CSS px 直接等于画布 px，
-// 媒体查询按内容容器宽计算，而不是按物理窗口宽（否则真车 density≠160 时字号与断点全错）。
-const Ctx = createContext({ theme: 'dark', layout: null, anc: [], inh: { fontSize: 16, fontWeight: '400', color: '#ffffff' }, K: null, w: null });
-const base = c => ({ theme: c.theme, layout: c.layout, anc: c.anc, K: c.K == null ? K : c.K, w: c.w == null ? W : c.w });
-const kid = (c, name, ds, res) => ({ theme: c.theme, layout: c.layout, anc: [{ n: name, v: ds.variant, a: ds.active }].concat(c.anc).slice(0, 8), inh: Object.assign({}, c.inh, res.tx), K: c.K, w: c.w });
+const Ctx = createContext({ theme: 'dark', layout: null, anc: [], inh: { fontSize: 16, fontWeight: '400', color: '#ffffff' } });
+const base = c => ({ theme: c.theme, layout: c.layout, anc: c.anc, K, w: W });
+const kid = (c, name, ds, res) => ({ theme: c.theme, layout: c.layout, anc: [{ n: name, v: ds.variant, a: ds.active }].concat(c.anc).slice(0, 8), inh: Object.assign({}, c.inh, res.tx) });
 const without = (props, keys) => { const o = Object.assign({}, props); keys.forEach(k => { delete o[k]; }); return o; };
 // 原生净化 1:图片 source —— 字符串 URL -> {uri};数字 uri -> 本地资源号;空 -> 不渲染(hdnext 按 web 习惯写,桌面不崩原生崩)
 function cleanSource(src) {
@@ -69,17 +38,16 @@ function cleanSource(src) {
 // 原生净化 2:内联 style —— '12px' 字符串 -> 数值(×K);web 专属值/属性转成原生合法值
 const RNW_ONLY = { cursor: 1, transition: 1, userSelect: 1, outline: 1, boxSizing: 1, WebkitLineClamp: 1, WebkitBoxOrient: 1, scrollbarWidth: 1, animation: 1, willChange: 1 };
 const PXR = /^(-?[\d.]+)px$/;
-function fixStyle(st, kk) {
-  const scale = kk == null ? K : kk;
+function fixStyle(st) {
   if (st == null || typeof st !== 'object') return st;
-  if (Array.isArray(st)) return st.map(x => fixStyle(x, scale));
+  if (Array.isArray(st)) return st.map(fixStyle);
   let o = null;
   const get = () => o || (o = Object.assign({}, st));
   Object.keys(st).forEach(k => {
     const v = st[k];
     if (typeof v === 'string') {
       const m = PXR.exec(v);
-      if (m) get()[k] = Math.round(parseFloat(m[1]) * scale * 100) / 100;
+      if (m) get()[k] = Math.round(parseFloat(m[1]) * K * 100) / 100;
       else if (k === 'position' && (v === 'fixed' || v === 'sticky')) get()[k] = 'absolute';
       else if ((k === 'alignItems' || k === 'alignSelf' || k === 'justifyContent') && v === 'start') get()[k] = 'flex-start';
       else if ((k === 'alignItems' || k === 'alignSelf' || k === 'justifyContent') && v === 'end') get()[k] = 'flex-end';
@@ -90,29 +58,13 @@ function fixStyle(st, kk) {
   return o || st;
 }
 
-
-function gcol(c) {
-  if (typeof c !== 'string') return null;
-  if (/^#[0-9a-f]{6}$/i.test(c)) return c;
-  if (/^#[0-9a-f]{8}$/i.test(c)) return c.slice(0, 7);
-  const m = /^rgba?\(([^)]+)\)$/.exec(c);
-  if (m) {
-    const p = m[1].split(',').map(function (x) { return parseFloat(x); });
-    if (p.length >= 3 && p.slice(0, 3).every(function (n) { return !isNaN(n); })) {
-      return '#' + p.slice(0, 3).map(function (n) { return ('0' + Math.max(0, Math.min(255, Math.round(n))).toString(16)).slice(-2); }).join('');
-    }
-  }
-  return null;
-}
-
 function deco(res, pre) {
   const out = [];
   if (pre && Object.keys(pre.s).length) out.push(<RN.View key="pre" pointerEvents="none" style={[{ position: 'absolute' }, pre.s]} />);
   if (res.ex.grad) {
-    const cs = (res.ex.grad.colors || []).map(gcol).filter(Boolean);
-    if (cs.length >= 2) out.push(
+    out.push(
       <RN.View key="grad" pointerEvents="none" style={ABS}>
-        <LinearGradient colors={cs} start={res.ex.grad.start} end={res.ex.grad.end} style={ABS} />
+        <LinearGradient colors={res.ex.grad.colors} locations={res.ex.grad.loc} start={res.ex.grad.start} end={res.ex.grad.end} style={ABS} />
       </RN.View>
     );
   }
@@ -206,21 +158,21 @@ export const View = React.forwardRef(function NmView(props, ref) {
   const ctx = useContext(Ctx);
   const ds = props.dataSet; const name = ds && ds.nm2;
   const rest = without(props, ['dataSet', 'style', 'children']);
-  if (!name) return <RN.View ref={ref} {...rest} style={fixStyle(props.style, ctx.K)}>{props.children}</RN.View>;
+  if (!name) return <RN.View ref={ref} {...rest} style={fixStyle(props.style)}>{props.children}</RN.View>;
   const me = name === 'shell' ? Object.assign({}, ctx, { theme: ds.theme || 'dark', layout: ds.layout || null }) : ctx;
   const el = { variant: ds.variant, active: ds.active };
   const res = E.style(name, el, base(me)); const pre = E.style(name, el, base(me), 'before');
   const b = body(name, ds, me, ctx, res, props.children);
   const s = res.ex.ctr ? res.s2 : res.v;
   let node = (
-    <RN.View ref={ref} {...rest} style={[b.st, fixStyle(props.style, ctx.K)]}>
+    <RN.View ref={ref} {...rest} style={[b.st, fixStyle(props.style)]}>
       {deco(res, pre)}
       <Ctx.Provider value={b.next}>{b.inner}</Ctx.Provider>
     </RN.View>
   );
   if (b.calc) {
     node = (
-      <RN.View ref={ref} {...rest} style={[b.st, fixStyle(props.style, ctx.K)]}>
+      <RN.View ref={ref} {...rest} style={[b.st, fixStyle(props.style)]}>
         {deco(res, pre)}
         <Ctx.Provider value={b.next}><RN.View style={b.calc}>{b.inner}</RN.View></Ctx.Provider>
       </RN.View>
@@ -239,10 +191,10 @@ export const Text = React.forwardRef(function NmText(props, ref) {
   const ds = props.dataSet; const name = ds && ds.nm2;
   const rest = without(props, ['dataSet', 'style', 'numberOfLines', 'children']);
   const res = name ? E.style(name, { variant: ds.variant, active: ds.active }, base(ctx)) : null;
-  const t = E.textStyle(ctx.inh, res, ctx.K == null ? K : ctx.K);
+  const t = E.textStyle(ctx.inh, res, K);
   const nol = props.numberOfLines != null ? props.numberOfLines : (res && res.ex.nowrap ? 1 : undefined);
   return (
-    <RN.Text ref={ref} {...rest} numberOfLines={nol} style={[res ? res.s : null, t.st, fixStyle(props.style, ctx.K)]}>
+    <RN.Text ref={ref} {...rest} numberOfLines={nol} style={[res ? res.s : null, t.st, fixStyle(props.style)]}>
       <Ctx.Provider value={{ theme: ctx.theme, layout: ctx.layout, anc: ctx.anc, inh: t.m }}>{props.children}</Ctx.Provider>
     </RN.Text>
   );
@@ -253,7 +205,7 @@ export const Pressable = React.forwardRef(function NmPress(props, ref) {
   const ds = props.dataSet; const name = ds && ds.nm2;
   const rest = without(props, ['dataSet', 'style', 'children']);
   if (!name || typeof props.children === 'function') {
-    return <RN.Pressable ref={ref} {...rest} style={fixStyle(props.style, ctx.K)}>{props.children}</RN.Pressable>;
+    return <RN.Pressable ref={ref} {...rest} style={fixStyle(props.style)}>{props.children}</RN.Pressable>;
   }
   const el = { variant: ds.variant, active: ds.active };
   const res = E.style(name, el, base(ctx)); const pre = E.style(name, el, base(ctx), 'before');
@@ -264,7 +216,7 @@ export const Pressable = React.forwardRef(function NmPress(props, ref) {
   const inner = res.ex.ctr ? props.children : b.inner;
   return (
     <RN.Pressable ref={ref} {...rest}
-      style={state => [st, (state.hovered || state.focused) && hov.v, state.pressed && act.v, state.focused && foc.v, state.focused && fvis.v, typeof props.style === 'function' ? props.style(state) : fixStyle(props.style, ctx.K)]}>
+      style={state => [st, (state.hovered || state.focused) && hov.v, state.pressed && act.v, state.focused && foc.v, state.focused && fvis.v, typeof props.style === 'function' ? props.style(state) : fixStyle(props.style)]}>
       {deco(res, pre)}
       <Ctx.Provider value={b.next}>{inner}</Ctx.Provider>
     </RN.Pressable>
@@ -278,7 +230,7 @@ export const Image = React.forwardRef(function NmImage(props, ref) {
   const own = name ? E.style(name, { variant: ds.variant, active: ds.active }, base(ctx)) : null;
   const anc = E.style('@img', {}, base(ctx));
   const fit = (own && own.ex.fit) || (anc && anc.ex.fit) || props.resizeMode || 'cover';
-  return <RN.Image ref={ref} {...rest} source={cleanSource(props.source)} resizeMode={fit} style={[anc.s, own ? own.v : null, fixStyle(props.style, ctx.K)]} />;
+  return <RN.Image ref={ref} {...rest} source={cleanSource(props.source)} resizeMode={fit} style={[anc.s, own ? own.v : null, fixStyle(props.style)]} />;
 });
 
 export const TextInput = React.forwardRef(function NmInput(props, ref) {
@@ -287,15 +239,6 @@ export const TextInput = React.forwardRef(function NmInput(props, ref) {
   const rest = without(props, ['dataSet', 'style']);
   const own = name ? E.style(name, { variant: ds.variant, active: ds.active }, base(ctx)) : null;
   const anc = E.style('@input', {}, base(ctx));
-  const t = E.textStyle(ctx.inh, own || anc, ctx.K == null ? K : ctx.K);
-  return <RN.TextInput ref={ref} {...rest} style={[anc.s, own ? own.s : null, t.st, fixStyle(props.style, ctx.K)]} />;
+  const t = E.textStyle(ctx.inh, own || anc, K);
+  return <RN.TextInput ref={ref} {...rest} style={[anc.s, own ? own.s : null, t.st, fixStyle(props.style)]} />;
 });
-
-/**
- * [1204 车机] 视口/缩放上下文：w = 媒体查询用的 CSS 视口宽（车机传内容容器宽），k = CSS px -> 画布 px（车机恒 1）。
- * 不传时沿用模块默认（物理窗口宽 / 1/PixelRatio），HD 行为完全不变。
- */
-export function Nm2Viewport({ w, k = 1, theme = 'dark', children }) {
-  const v = React.useMemo(() => ({ theme, layout: null, anc: [], inh: { fontSize: 16, fontWeight: '400', color: '#ffffff' }, K: k, w }), [w, k, theme]);
-  return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
-}

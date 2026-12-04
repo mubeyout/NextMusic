@@ -127,7 +127,7 @@ export function HomeScreen() {
       </Press>)}</View>
     </View>
     <Section title="为你推荐" more="更多 ›" onMore={() => nav.go('explore')}>
-      {rec.data.pls.length ? <Grid>{rec.data.pls.slice(0, 8).map(pl => <CoverCard key={`${pl.source}:${pl.id}`} item={pl} onOpen={() => openList(pl, nav.go)} />)}</Grid>
+      {rec.data.pls.length ? <View dataSet={nm('rail-x')}>{rec.data.pls.map(pl => <View key={`${pl.source}:${pl.id}`} dataSet={nm('rail-item', 'pl')}><CoverCard item={pl} onOpen={() => openList(pl, nav.go)} /></View>)}</View>
         : <Empty loading={rec.loading} title={rec.error ? '推荐加载失败' : '正在为你挑选音乐'} sub={rec.error || '五源推荐歌单即将到达'} action={rec.error ? <Button title="重试" onPress={rec.reload} /> : undefined} />}
     </Section>
     {rec.data.songs.length ? <Section title="推荐歌曲" more="更多 ›" onMore={() => nav.go('boards')}>

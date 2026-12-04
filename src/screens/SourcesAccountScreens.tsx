@@ -4,8 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Icon } from '../theme/Icon';
 import { C, FS, FW, SP } from '../theme/tokens';
-import { IS_HD } from '../services/appversion';
+import { IS_HD, IS_HD_UI } from '../services/appversion';
 import { HDTouch } from '../hd/HDTouch';
+import { hdNav } from '../hd/hdnav';
 import { useApp } from '../state/AppState';
 import { SubPage } from '../components/SubPage';
 import { PageHeader } from '../components/PageChrome';
@@ -27,7 +28,7 @@ function T(props: { style?: unknown; onPress?: () => void; disabled?: boolean; c
     </HDTouch>
   );
   return (
-    <TouchableOpacity style={style as never} onPress={onPress} disabled={disabled} activeOpacity={0.7} {...(rest as object)}>
+    <TouchableOpacity focusable={true} style={style as never} onPress={onPress} disabled={disabled} activeOpacity={0.7} {...(rest as object)}>
       {children}
     </TouchableOpacity>
   );
@@ -298,7 +299,7 @@ export function AccountScreen() {
   return (
     <View style={[st.screen, { paddingTop: insets.top + 28 }]}>
       <View style={st.header}>
-        <TouchableOpacity onPress={() => nav.goBack()} hitSlop={6} style={{ width: 22 }}>
+        <TouchableOpacity focusable={true} onPress={() => nav.goBack()} hitSlop={6} style={{ width: 22 }}>
           <Icon name="back" size={22} />
         </TouchableOpacity>
         <Text style={st.title}>使用方式与账号</Text>
@@ -319,17 +320,24 @@ export function AccountScreen() {
           </View>
         </View>
 
-        <TouchableOpacity style={st.linkBtn} onPress={() => nav.reset({ index: 0, routes: [{ name: 'Auth' }] })}>
+        <TouchableOpacity focusable={true} style={st.linkBtn} onPress={() => nav.reset({ index: 0, routes: [{ name: 'Auth' }] })}>
           <Text style={st.linkText}>{token && username ? '切换账号' : '登录服务器账号'}</Text>
         </TouchableOpacity>
 
         {/* 更换服务器地址：无需断开重走 Boot 流程，直达连接页（也修复 Server 页入口单一） */}
-        <TouchableOpacity style={st.linkBtn} onPress={() => nav.navigate('Server')}>
+        <TouchableOpacity focusable={true} style={st.linkBtn} onPress={() => nav.navigate('Server')}>
           <Text style={st.linkText}>更换服务器地址</Text>
         </TouchableOpacity>
 
+        {/* HD/TV:设置族走根栈全屏(原生内栈不注册 Settings),账号页补直达入口,否则 TV 无设置可达 */}
+        {IS_HD_UI ? (
+          <TouchableOpacity focusable={true} style={st.linkBtn} onPress={() => hdNav()?.navigate('Settings')}>
+            <Text style={st.linkText}>设置</Text>
+          </TouchableOpacity>
+        ) : null}
+
         {username ? (
-          <TouchableOpacity style={[st.linkBtn, st.danger]} onPress={logout}>
+          <TouchableOpacity focusable={true} style={[st.linkBtn, st.danger]} onPress={logout}>
             <Text style={st.dangerText}>退出登录（同步后清除本机凭据）</Text>
           </TouchableOpacity>
         ) : null}

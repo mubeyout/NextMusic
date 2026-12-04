@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Platform, ActivityIndicator, useWindowDimensions, Animated, RefreshControl } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient'; // A1 渐变(质感整改)
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { HDTouch } from '../hd/HDTouch';
 import { Icon, type IconName } from '../theme/Icon';
 import { C, FS, FW, SP, T } from '../theme/tokens';
@@ -159,7 +159,9 @@ export function MyLibraryScreen() {
   const { width } = useWindowDimensions();
   const davWide = IS_WEB && width >= 900 && !IS_TV; // 走查❌#4 修正:宽屏 HD flavor(桌面 web)也要双区,仅 TV 例外
   // v1.2 三层库:库分区(我的默认;本机=设备库;共享=管理员设的库,锁态可切但内容为锁卡)
-  const [scope, setScope] = useState<LibScope>({ kind: 'mine' });
+  // 老板 1124:本机音乐入口=设置目录制——支持路由参数直达本机分区(initialScope:'device')
+  const route = useRoute() as { params?: { initialScope?: 'device' } };
+  const [scope, setScope] = useState<LibScope>(route.params?.initialScope === 'device' ? { kind: 'device' } : { kind: 'mine' });
   const [sharedLibs, setSharedLibs] = useState<{ id: string; name: string; access: string; locked: boolean; songCountHint: number }[]>([]);
   // ④公共曲库入口态(浏览页库胶囊/桌面库组行;未授权或个人开关关闭→不渲染)
   const pub = usePubEntry();
@@ -290,7 +292,7 @@ export function MyLibraryScreen() {
         <Text style={[d.tabText, tab === t.key && d.tabTextOn]}>{t.label}</Text>
       </HDTouch>
     ) : (
-      <TouchableOpacity style={[d.tab, tab === t.key && d.tabOn]} onPress={() => setTab(t.key)} activeOpacity={0.75}>
+      <TouchableOpacity focusable={true} style={[d.tab, tab === t.key && d.tabOn]} onPress={() => setTab(t.key)} activeOpacity={0.75}>
         <Text style={[d.tabText, tab === t.key && d.tabTextOn]}>{t.label}</Text>
       </TouchableOpacity>
     )
@@ -303,7 +305,7 @@ export function MyLibraryScreen() {
           <Icon name="cloud" size={30} color={C.text3} />
           <Text style={d.emptyT1}>{scope.name}</Text>
           <Text style={d.emptyT2}>需要管理员授权后可见{(() => { const l = sharedLibs.find(x => x.id === scope.id); return l && l.songCountHint ? `（${l.songCountHint} 首）` : ''; })()}</Text>
-          <TouchableOpacity style={d.retryBtn} onPress={() => setScope({ kind: 'mine' })}><Text style={d.retryText}>返回我的曲库</Text></TouchableOpacity>
+          <TouchableOpacity focusable={true} style={d.retryBtn} onPress={() => setScope({ kind: 'mine' })}><Text style={d.retryText}>返回我的曲库</Text></TouchableOpacity>
         </View>
       );
     }
@@ -322,7 +324,7 @@ export function MyLibraryScreen() {
           <Icon name="cloud" size={30} color="#E8618C" />
           <Text style={d.emptyT1}>曲库加载失败</Text>
           <Text style={d.emptyT2}>{err}</Text>
-          <TouchableOpacity style={d.retryBtn} onPress={() => loadAll()}><Text style={d.retryText}>重试</Text></TouchableOpacity>
+          <TouchableOpacity focusable={true} style={d.retryBtn} onPress={() => loadAll()}><Text style={d.retryText}>重试</Text></TouchableOpacity>
         </View>
       );
     }
@@ -340,7 +342,7 @@ export function MyLibraryScreen() {
           ) : (
             <>
               <Text style={d.emptyT2}>添加一个文件夹,自动按歌手/专辑整理(不上传,离线可播)</Text>
-              <TouchableOpacity style={d.playAll} onPress={addDeviceFolder} activeOpacity={0.85}>
+              <TouchableOpacity focusable={true} style={d.playAll} onPress={addDeviceFolder} activeOpacity={0.85}>
                 <Text style={d.playAllT}>{devScanning ? '扫描中…' : '添加本地目录'}</Text>
               </TouchableOpacity>
             </>
@@ -412,7 +414,7 @@ export function MyLibraryScreen() {
     if (!shuffle) return <View style={{ padding: 20 }}><ActivityIndicator color={C.brand} /></View>;
     return (
       <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
-        <TouchableOpacity style={d.shuffleBtn} onPress={() => setSeed(s => s + 1)} activeOpacity={0.8}>
+        <TouchableOpacity focusable={true} style={d.shuffleBtn} onPress={() => setSeed(s => s + 1)} activeOpacity={0.8}>
           <Icon name="refresh" size={16} color="#04120a" />
           <Text style={d.shuffleBtnT}>再来一组</Text>
           <Text style={d.shuffleBtnSub}>{shuffle.length} 首 · 每次刷新</Text>
@@ -448,10 +450,10 @@ export function MyLibraryScreen() {
         </View>
       ) : (
         <View style={d.head}>
-          <TouchableOpacity style={d.headBtn} onPress={() => nav.goBack()}><Icon name="back" size={16} color={C.text2} /></TouchableOpacity>
+          <TouchableOpacity focusable={true} style={d.headBtn} onPress={() => nav.goBack()}><Icon name="back" size={16} color={C.text2} /></TouchableOpacity>
           <Text style={d.headTitle}>我的曲库</Text>
           <Text style={d.headStats} numberOfLines={1}>{statsLine}</Text>
-          <TouchableOpacity style={d.headBtn} onPress={doSync}>
+          <TouchableOpacity focusable={true} style={d.headBtn} onPress={doSync}>
             {syncing ? <ActivityIndicator size="small" color={C.brand} /> : <Icon name="refresh" size={15} color={C.text2} />}
           </TouchableOpacity>
         </View>
@@ -474,30 +476,30 @@ export function MyLibraryScreen() {
           <View style={d.wideSide}>
             {/* spec⑪D:桌面库组置顶(名称+计数,选中同 wtabOn) */}
             <Text style={d.wsideStats}>库</Text>
-            <TouchableOpacity style={[d.wtab, scope.kind === 'mine' && d.wtabOn]} onPress={() => setScope({ kind: 'mine' })}>
+            <TouchableOpacity focusable={true} style={[d.wtab, scope.kind === 'mine' && d.wtabOn]} onPress={() => setScope({ kind: 'mine' })}>
               <Icon name="wave" size={14} color={scope.kind === 'mine' ? C.text : C.text2} />
               <Text style={[d.wtabT, scope.kind === 'mine' && d.wtabTOn]}>我的曲库</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[d.wtab, scope.kind === 'device' && d.wtabOn]} onPress={() => setScope({ kind: 'device' })}>
+            <TouchableOpacity focusable={true} style={[d.wtab, scope.kind === 'device' && d.wtabOn]} onPress={() => setScope({ kind: 'device' })}>
               <Icon name="music" size={14} color={scope.kind === 'device' ? C.text : C.text2} />
               <Text style={[d.wtabT, scope.kind === 'device' && d.wtabTOn]}>本机 · 离线</Text>
             </TouchableOpacity>
             {/* ④库组固定行「公共曲库」(library 图标;未授权/开关关→不渲染) */}
             {pubVisible ? (
-              <TouchableOpacity style={[d.wtab]} onPress={() => nav.navigate('PublicLibrary', {})}>
+              <TouchableOpacity focusable={true} style={[d.wtab]} onPress={() => nav.navigate('PublicLibrary', {})}>
                 <Icon name="library" size={14} color={C.text2} />
                 <Text style={[d.wtabT]} numberOfLines={1}>公共曲库</Text>
               </TouchableOpacity>
             ) : null}
             {sharedLibs.map(l => (
-              <TouchableOpacity key={l.id} style={[d.wtab, scope.kind === 'shared' && scope.id === l.id && d.wtabOn]} onPress={() => setScope({ kind: 'shared', id: l.id, name: l.name, locked: l.locked })}>
+              <TouchableOpacity focusable={true} key={l.id} style={[d.wtab, scope.kind === 'shared' && scope.id === l.id && d.wtabOn]} onPress={() => setScope({ kind: 'shared', id: l.id, name: l.name, locked: l.locked })}>
                 <Icon name="cloud" size={14} color={scope.kind === 'shared' && scope.id === l.id ? C.text : C.text2} />
                 <Text style={[d.wtabT, scope.kind === 'shared' && scope.id === l.id && d.wtabTOn]} numberOfLines={1}>{l.locked ? '🔒 ' : ''}{l.name}</Text>
               </TouchableOpacity>
             ))}
             <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.strokeFaint, marginVertical: 8 }} />
             {TABS.map(t => (
-              <TouchableOpacity key={t.key} style={[d.wtab, tab === t.key && d.wtabOn]} onPress={() => setTab(t.key)}>
+              <TouchableOpacity focusable={true} key={t.key} style={[d.wtab, tab === t.key && d.wtabOn]} onPress={() => setTab(t.key)}>
                 <Icon name={t.icon} size={15} color={tab === t.key ? C.text : C.text2} />
                 <Text style={[d.wtabT, tab === t.key && d.wtabTOn]}>{t.label}</Text>
               </TouchableOpacity>
@@ -514,8 +516,8 @@ export function MyLibraryScreen() {
       {/* 播放全部/播放这组30(绿实心主动作,手机贴底;TV 侧已是头部动作) */}
       {!davWide && (tab === 'albums' || tab === 'shuffle') && (tab !== 'albums' || stats?.songs) ? (
         tab === 'shuffle'
-          ? (shuffle?.length ? <TouchableOpacity style={d.playAll} onPress={playShuffle}><Icon name="play" size={13} color="#04120a" /><Text style={d.playAllT}>播放这组 {shuffle.length} 首</Text></TouchableOpacity> : null)
-          : <TouchableOpacity style={d.playAll} onPress={playAllLib}><Icon name="play" size={13} color="#04120a" /><Text style={d.playAllT}>随机播放全部 · {stats?.songs ?? '--'} 首</Text></TouchableOpacity>
+          ? (shuffle?.length ? <TouchableOpacity focusable={true} style={d.playAll} onPress={playShuffle}><Icon name="play" size={13} color="#04120a" /><Text style={d.playAllT}>播放这组 {shuffle.length} 首</Text></TouchableOpacity> : null)
+          : <TouchableOpacity focusable={true} style={d.playAll} onPress={playAllLib}><Icon name="play" size={13} color="#04120a" /><Text style={d.playAllT}>随机播放全部 · {stats?.songs ?? '--'} 首</Text></TouchableOpacity>
       ) : null}
       <UploadSheet.View />
     </View>
@@ -559,7 +561,7 @@ function SkelGrid({ round }: { round?: boolean }) {
     <ScrollView>
       <View style={[d.wall, round && { gap: SP.xxl }]}>
         {[0, 1, 2, 3, 4, 5].map(i => (
-          <View key={i} style={{ width: '31%' } as never}>
+          <View key={i} style={{ width: '31%', flexGrow: 1 } as never}>
             <Animated.View style={[d.skel, round && { borderRadius: 999 }, { opacity: op }]} />
           </View>
         ))}
@@ -600,7 +602,7 @@ export function MyLibAlbumRoute(props: Record<string, unknown>) {
             <View style={{ flex: 1, minWidth: 0 } as never}>
               <Text style={d.albName} numberOfLines={2}>{name}</Text>
               <Text style={d.albSub} numberOfLines={1}>{album?.artist}{album?.byDir ? ' · 文件夹分组' : ''} · {songs.length} 首</Text>
-              {songs.length ? <TouchableOpacity style={d.playAll} onPress={() => play(0)}><Icon name="play" size={12} color="#04120a" /><Text style={d.playAllT}>播放全部</Text></TouchableOpacity> : null}
+              {songs.length ? <TouchableOpacity focusable={true} style={d.playAll} onPress={() => play(0)}><Icon name="play" size={12} color="#04120a" /><Text style={d.playAllT}>播放全部</Text></TouchableOpacity> : null}
             </View>
           </View>
           {songs.map((s, i) => <SongRow key={s.id} song={s} idx={i} onPress={() => play(i)} />)}
@@ -643,7 +645,7 @@ export function MyLibArtistRoute(props: Record<string, unknown>) {
             <View style={{ flex: 1, minWidth: 0 } as never}>
               <Text style={d.albName} numberOfLines={2}>{name}</Text>
               <Text style={d.albSub} numberOfLines={1}>{data.songs.length} 首 · {data.albums.length} 专辑</Text>
-              {data.songs.length ? <TouchableOpacity style={d.playAll} onPress={() => play(0)}><Icon name="play" size={12} color="#04120a" /><Text style={d.playAllT}>播放全部</Text></TouchableOpacity> : null}
+              {data.songs.length ? <TouchableOpacity focusable={true} style={d.playAll} onPress={() => play(0)}><Icon name="play" size={12} color="#04120a" /><Text style={d.playAllT}>播放全部</Text></TouchableOpacity> : null}
             </View>
           </View>
           {data.albums.length > 1 && (
@@ -700,7 +702,7 @@ const d = StyleSheet.create({
   wallHD: { gap: SP.wide, padding: 30, paddingBottom: 150 },
   wall4: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.xxl, padding: 16, paddingBottom: 130 },
   wall4HD: { gap: SP.wider, padding: 30, paddingBottom: 150 },
-  disc: { width: '31%' as never, gap: SP.sm },
+  disc: { width: '31%' as never, flexGrow: 1, gap: SP.sm },
   discFocus: { borderWidth: 2.5, borderColor: C.brand, borderRadius: 14, transform: [{ scale: 1.05 }] },
   sleeve: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface2 }, // [老板 1011 15:59] nm-card 化:圆角/影归卡容器,封面顶格
   sleeveRound: { borderRadius: 999 },

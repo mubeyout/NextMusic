@@ -15,7 +15,7 @@ function DTouch(props: { style?: unknown; onPress?: () => void; children?: React
     </HDTouch>
   );
   return (
-    <TouchableOpacity style={style as never} onPress={onPress} activeOpacity={0.75} {...(rest as object)}>
+    <TouchableOpacity focusable={true} style={style as never} onPress={onPress} activeOpacity={0.75} {...(rest as object)}>
       {children}
     </TouchableOpacity>
   );

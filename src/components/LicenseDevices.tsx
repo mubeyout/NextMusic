@@ -56,14 +56,14 @@ export function LicenseDevices({ visible, onClose }: LicenseDevicesProps) {
 
   return (
     <View style={[st.overlay, (IS_HD || Platform.OS === 'web') && st.overlayCenter]}>
-      <TouchableOpacity style={st.scrim} activeOpacity={1} onPress={onClose} />
+      <TouchableOpacity focusable={true} style={st.scrim} activeOpacity={1} onPress={onClose} />
       <View style={[st.sheet, { paddingBottom: insets.bottom + SP.lg }]}>
         <View style={st.header}>
           <View style={st.titleRow}>
             <ProTag variant="owned" size="standard" />
             <Text style={st.title}>我的授权 · 设备管理</Text>
           </View>
-          <TouchableOpacity onPress={onClose} hitSlop={8}>
+          <TouchableOpacity focusable={true} onPress={onClose} hitSlop={8}>
             <Icon name="close" size={20} color={C.text3} />
           </TouchableOpacity>
         </View>
@@ -74,7 +74,7 @@ export function LicenseDevices({ visible, onClose }: LicenseDevicesProps) {
           <View style={st.center}>
             <Text style={st.empty}>{msg || '暂无授权——Pro 权益待解锁'}</Text>
             {/* [1014 渠道翻转] 独角数卡→爱发电 */}
-            <TouchableOpacity style={st.shopBtn} activeOpacity={0.85}
+            <TouchableOpacity focusable={true} style={st.shopBtn} activeOpacity={0.85}
               onPress={() => { if (typeof window !== 'undefined') window.open('https://ifdian.net/a/nextmusic', '_blank'); }}>
               <Text style={st.shopBtnText}>去店铺购买 Pro ¥19.9</Text>
             </TouchableOpacity>
@@ -123,9 +123,9 @@ export function LicenseDevices({ visible, onClose }: LicenseDevicesProps) {
 const st = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, justifyContent: 'flex-end', alignItems: 'center' },
   overlayCenter: { justifyContent: 'center' }, // [1012] HD/web 居中模态(老板 ①)
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.scrim },
   sheet: {
-    width: '100%', maxWidth: 520, backgroundColor: C.card || '#1A1D1B',
+    width: '100%', maxWidth: 520, backgroundColor: C.elev,
     borderRadius: 20,
     padding: SP.xl, gap: SP.md,
   },
