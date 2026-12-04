@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform, Text, TextInput, View } from './rn';
+import SafX from 'react-native-saf-x';
 import { Icon } from '../theme/Icon';
 import { useApp, resolveAvatar } from '../state/AppState';
 import { api, resolveAdminUrl } from '../services/server';
@@ -340,13 +341,28 @@ export function SourcesScreen() {
     catch (e) { setSrcStatus((e as Error)?.message || '音源添加失败'); } finally { setBusy(false); }
   };
 
-  const onScriptFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]; e.target.value = '';
-    if (!f) return;
-    const script = await f.text();
+  const importScriptText = async (script: string) => {
     setBusy(true); setSrcStatus('正在导入…');
     try { const s = await addSourceFromFile(script); reloadLocal(); setSrcStatus(`音源已导入：${s.name}`); }
     catch (err) { setSrcStatus((err as Error)?.message || '脚本导入失败'); } finally { setBusy(false); }
+  };
+
+  const onScriptFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    await importScriptText(await f.text());
+  };
+
+  // 车机/TV 原生端通过 SAF 选择 .js；访客无需登录即可导入并使用。
+  const importNativeFile = async () => {
+    if (busy) return;
+    try {
+      const docs = await SafX.openDocument({ multiple: false });
+      if (!docs?.length) return;
+      const text = await SafX.readFile(docs[0].uri);
+      if (!text.trim()) { setSrcStatus('所选文件为空'); return; }
+      await importScriptText(text);
+    } catch (e) { setSrcStatus((e as Error)?.message || '文件导入失败'); }
   };
 
   const checkOne = async (s: CustomSource) => {
@@ -410,7 +426,7 @@ export function SourcesScreen() {
         </View>
         <View dataSet={nm('source-tools')}>
           <Button primary title={busy ? '导入中…' : '从 URL 添加'} onPress={addByUrl} disabled={busy} />
-          <Button title="导入 .js 文件" onPress={() => fileRef.current?.click()} disabled={busy} />
+          <Button title="导入 .js 文件" onPress={Platform.OS === 'web' ? () => fileRef.current?.click() : importNativeFile} disabled={busy} />
           <Button title="检查状态" onPress={() => { reloadLocal(); reloadServer(); }} disabled={busy} />
         </View>
         {srcStatus ? <Text dataSet={nm('form-status')}>{srcStatus}</Text> : null}
