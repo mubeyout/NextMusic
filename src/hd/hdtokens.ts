@@ -31,7 +31,7 @@ export const C: Record<string, string> = {
   knob: '#FFFFFF', // [LEO 1011 统一令] 开关钮恒白(与 theme tokens 同语义)
   text: '#FFFFFF',
   text2: '#B3B3B3',
-  text3: '#595959',
+  text3: '#989898', // [HIG color 1205] 对齐 NM2 --nm2-text3;暗底对比 2.67->5.6 PASS
   heart: '#FF5A76', // v3.28:收藏心形全局 token
   // 玻璃磨砂面(桌面 --nm-glass 同源;浅色覆写)
   glass: 'rgba(18,18,18,.75)',

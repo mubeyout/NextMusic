@@ -10,6 +10,10 @@ import LinearGradient from 'react-native-linear-gradient';
 import { NM2_CSS } from '../hdnext/style';
 import * as NMC from './nmcss';
 
+// [HIG focus-and-selection 1205] TV/遥控焦点默认态:元素未定义 :focus 样式时给 tvOS 同款 1.045 缩放,
+// 3m 观距下焦点一眼可辨;hdnext 源零改动,web/桌面构建不经过此垫片(对齐不破)。
+const TV_FOCUS_DEFAULT = { transform: [{ scale: 1.045 }] };
+
 // 显式转发 RN API，避免 `export *` 把真实 View/Text/Pressable 覆盖掉本地垫片实现。
 export const Platform = RN.Platform;
 export const Dimensions = RN.Dimensions;
@@ -264,7 +268,7 @@ export const Pressable: React.ComponentType<any> = React.forwardRef(function NmP
   const inner = res.ex.ctr ? props.children : b.inner;
   return (
     <RN.Pressable ref={ref} {...rest}
-      style={state => [st, (state.hovered || state.focused) && hov.v, state.pressed && act.v, state.focused && foc.v, state.focused && fvis.v, typeof props.style === 'function' ? props.style(state) : fixStyle(props.style, ctx.K)]}>
+      style={state => [st, (state.hovered || state.focused) && hov.v, state.pressed && act.v, state.focused && foc.v, state.focused && fvis.v, state.focused && !foc.v && !fvis.v && TV_FOCUS_DEFAULT, typeof props.style === 'function' ? props.style(state) : fixStyle(props.style, ctx.K)]}>
       {deco(res, pre)}
       <Ctx.Provider value={b.next}>{inner}</Ctx.Provider>
     </RN.Pressable>
