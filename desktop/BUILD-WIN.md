@@ -26,7 +26,7 @@ npx electron-builder --win --dir --config electron-builder.win.yml
 $rc="$env:LOCALAPPDATA\electron-builder\Cache\winCodeSign\<hash>\rcedit-x64.exe"
 & $rc release\win-unpacked\NextMusic.exe --set-icon build\icon.ico `
   --set-version-string ProductName NextMusic --set-version-string FileDescription "NextMusic 桌面版" `
-  --set-version-string CompanyName "MUBEY WORKS" --set-file-version 1.4.5 --set-product-version 1.4.5
+  --set-version-string CompanyName "MUBEY WORKS" --set-file-version 1.0.0 --set-product-version 1.0.0
 
 # 2.3 出 NSIS 安装包
 npx electron-builder --prepackaged release\win-unpacked --win nsis --config electron-builder.win.yml
@@ -34,7 +34,7 @@ npx electron-builder --prepackaged release\win-unpacked --win nsis --config elec
 
 ## 3. 安装 / 验证
 ```powershell
-Start-Process .\release\NextMusic-Setup-1.4.5.exe -ArgumentList '/S' -Wait   # 静默装到 %LOCALAPPDATA%\Programs\NextMusic
+Start-Process .\release\NextMusic-Setup-1.0.0.exe -ArgumentList '/S' -Wait   # 静默装到 %LOCALAPPDATA%\Programs\NextMusic
 Start-Process "$env:LOCALAPPDATA\Programs\NextMusic\NextMusic.exe" -ArgumentList '--remote-debugging-port=9444'
 # 另开 node 脚本连 http://127.0.0.1:9444/json/list，Page.captureScreenshot 截图校验首屏
 ```
