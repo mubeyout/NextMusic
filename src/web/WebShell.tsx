@@ -14,6 +14,7 @@ import { toast } from '../components/Dialog';
 import { C } from '../theme/tokens';
 import { store } from '../services/server';
 import { settings } from '../services/settings';
+import { IS_TV_DEVICE } from '../services/appversion';
 
 // RN0.87 新架构 codegen 类型与本包 NativeComponent 声明不合(props 退化 never)——一次性类型级转换,运行时原样
 // 批18(1112 老板令 1554):真遥控器 DPAD/OK 全链路——原生 MainActivity 拦截 keycode
@@ -167,8 +168,19 @@ export function WebShell({ entry }: { entry: string }) {
   };
 
   // 批14:App 原生侧已登录态注入 WebView(TV 遥控器输密码痛苦——原生 store 有 token 直接透传,免二次登录)
+  // [1204d TV 适配] 米电视 1080p@320dpi → WebView 960 CSS px:桌面 Web 版被压进紧凑档,壳上电视=桌面密度直铺(老板实看「鬼样子」)。
+  // TV 注入 viewport width=1280:布局视口 1280 CSS px 映射 1920 物理 px(1.5x 整体放大),桌面布局完整渲染,字号/间距同步放大。
   const injectJs = useMemo(() => {
     let js = WEB_INJECT_JS;
+    if (IS_TV_DEVICE) {
+      js =
+        "try{var m=document.querySelector('meta[name=viewport]');" +
+        "if(m){m.setAttribute('content','width=1280,initial-scale=1');}" +
+        "else{var nm=document.createElement('meta');nm.setAttribute('name','viewport');" +
+        "nm.setAttribute('content','width=1280,initial-scale=1');" +
+        "(document.head||document.documentElement).appendChild(nm);}}catch(e){}\n" +
+        js;
+    }
     try {
       if (store.token && store.username) {
         js =
