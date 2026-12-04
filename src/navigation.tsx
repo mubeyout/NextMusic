@@ -53,8 +53,6 @@ import { AlbumDetailScreen } from './screens/AlbumDetailScreen';
 import { RoutePage } from './screens/RouteScreen';
 import { IS_HD_UI, isCarUi } from './services/appversion';
 import { HDMain } from './hd/HDMain';
-import HdNextMain from './hdnext/HDMain'; // [1204 全面对齐] HD 形态挂 docker 同源组件树(经 hdnative 垫片)
-import { nm2Nav } from './hdnext/global';
 import { CarShell } from './car/CarShell'; // [车机专属页面族 1105] v7 规格实施
 import { HDPlayerSafe } from './hd/HDPlayer';
 import { HDBootScreen } from './hd/HDBootScreen';
@@ -137,10 +135,6 @@ export function RootNavigator() {
   useEffect(() => {
     let exitArmed = false;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      // [hdnext] HD 形态优先走 hdnext 内部导航:弹层→回退
-      const n2 = nm2Nav();
-      if (n2) { if (n2.modal) { n2.closeModal(); return true; } if (n2.canBack) { n2.back(); return true; } }
-
       // lx84:HD 嵌套内容栈优先出栈(内页在内容区,根栈底就是 Main)
       if (hdInnerRef.isReady() && hdInnerRef.canGoBack()) {
         hdInnerRef.goBack();
@@ -224,7 +218,7 @@ return (
         <Stack.Screen name="Auth" component={withPhoneScale(AuthScreen)} />
         <Stack.Screen name="AuthLogin" component={HD ? HDAuthLoginScreen : withEnter(AuthLoginScreen)} />
         <Stack.Screen name="AuthSignup" component={withEnter(AuthSignupScreen)} />
-        <Stack.Screen name="Main" component={CAR_UI ? CarShell : HD ? HdNextMain : MainTabs} />
+        <Stack.Screen name="Main" component={CAR_UI ? CarShell : HD ? HDMain : MainTabs} />
         <Stack.Screen name="Player" component={HD ? HDPlayerSafe : PlayerScreen} options={{ contentStyle: SIDEBAR_LOCK_CONTENT, animation: 'none' }} />
         <Stack.Screen name="Queue" component={withEnter(QueueScreen)} options={{ contentStyle: SIDEBAR_LOCK_CONTENT, animation: 'none' }} />
         <Stack.Screen options={{ contentStyle: SIDEBAR_LOCK_CONTENT }} name="PlayerSettings" component={withEnter(PlayerSettingsScreen, true)} />
