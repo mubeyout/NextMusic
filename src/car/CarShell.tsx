@@ -31,6 +31,8 @@ import { CarLibrary } from './CarLibrary';
 import { CarTouch } from './CarTouch';
 import brandMark from '../assets/brand/mark.png';
 
+/** 车机最小呼吸边距（dp）：ROM 报 0 insets 时的兜底，真车再靠手动让位补足顶栏/底 dock */
+const CAR_MIN_EDGE = 10;
 const CANVAS_H = 720;
 const CANVAS_MIN_W = 1280;
 const CANVAS_MAX_W = 1920;
@@ -76,8 +78,9 @@ export function CarShell() {
   const app = useApp();
 
   // [1204 车机安全区] 系统 insets(真系统栏) + 手动让位(车机 ROM 悬浮顶栏/底 dock)→ 画布只落在安全区内
-  const safeTop = Math.max(insets.top, 0) + (s.carSafeTop || 0);
-  const safeBottom = Math.max(insets.bottom, 0) + (s.carSafeBottom || 0);
+  // 最小呼吸边距：部分车机 ROM 报 0 insets，也不能让内容贴到屏幕边缘
+  const safeTop = Math.max(insets.top, CAR_MIN_EDGE) + (s.carSafeTop || 0);
+  const safeBottom = Math.max(insets.bottom, CAR_MIN_EDGE) + (s.carSafeBottom || 0);
   const safeLeft = Math.max(insets.left, 0) + (s.carSafeLeft || 0);
   const safeRight = Math.max(insets.right, 0) + (s.carSafeRight || 0);
   const availW = Math.max(320, winW - safeLeft - safeRight);
@@ -90,8 +93,11 @@ export function CarShell() {
   const dockW = carDockWidth(canvasW);
   const contentW = canvasW - M.rail - dockW - M.mainGap - M.pad * 2;
   const c = carColors();
-  const theme = s.light ? 'light' : s.pureBlack ? 'black' : 'dark';
+  // [1204b] 车机锁定深色两档（深色/纯黑）：车载界面不做浅色，避免白字白底与夜间眩光
+  const theme = 'dark' as const; // 车机固定深色（Nm2Viewport 只认 dark/light，纯黑无样式会破相）
   useMemo(() => setNm2ExtraCss(carCss(M)), [M]);
+  // 从手机/桌面切过来时可能残留浅色主题：车机形态强制回深色
+  useEffect(() => { if (s.light) settings.patch({ light: false }); }, [s.light]);
 
   // 路由栈（与 HDMain 同口径：主导航路由重置栈，其余入栈）
   const [history, setHistory] = useState<NM2Route[]>([{ name: 'home' }]);
@@ -241,9 +247,6 @@ function CarHeader({ M, c, crumb, canBack, onBack, onSearch, onSettings, onAccou
           style={{ width: M.searchW, height: M.searchH, paddingHorizontal: M.searchPadX, borderRadius: M.searchRadius, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: M.searchGap }}>
           <Icon name="search" size={M.searchIcon} color={c.text2} />
           <Text style={{ color: c.text2, fontSize: M.searchFs, flex: 1 }} numberOfLines={1}>搜索歌曲、歌手、专辑</Text>
-        </CarTouch>
-        <CarTouch onPress={() => settings.patch({ light: !s.light, pureBlack: false })} accessibilityLabel="切换主题" style={btn}>
-          <Icon name={s.light ? 'moon' : 'sun'} size={M.btnIcon} color={c.text2} />
         </CarTouch>
         <CarTouch onPress={onSettings} accessibilityLabel="设置" style={btn}>
           <Icon name="settings" size={M.btnIcon} color={c.text2} />

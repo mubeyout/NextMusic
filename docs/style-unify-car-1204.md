@@ -1,5 +1,7 @@
 # 样式统一规范 · 歌单/歌曲卡片封面取色 — 2026-12-04
 
+> 1204b 起以 `docs/style-spec-car-1204.md` 为准（本文的取色算法/无封面态已被其取代）。
+
 > 老板令：产品 token 统一、视觉统一。本次落地 car 版（车机）歌单卡/歌曲卡/播客卡/续播行，
 > 与完成度最高的 docker（HD Web op.mubey.top:9527）对齐。基线 = `src/hdnext/style.ts` nm2 卡片 + `src/services/coverTint.ts`。
 

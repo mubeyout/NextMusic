@@ -62,6 +62,23 @@ export function CarSettings({ M }: { M: CarMetrics }) {
         </CarTouch>
       </View>
 
+      {/* 预设档：真车顶栏/dock 尺寸差异大，先套档再微调 */}
+      <Text style={{ color: c.text2, fontSize: M.meta, marginBottom: 10 }}>快速预设</Text>
+      <View style={{ flexDirection: 'row', gap: M.gap, marginBottom: M.gap, flexWrap: 'wrap' }}>
+        {([
+          { label: '手机/平板模拟', top: 0, bottom: 0 },
+          { label: '真车 顶栏56 + dock72', top: 56, bottom: 72 },
+          { label: '只让顶栏 56', top: 56, bottom: 0 },
+          { label: '只让 dock 72', top: 0, bottom: 72 },
+        ]).map(pf => (
+          <CarTouch key={pf.label} accessibilityLabel={`预设 ${pf.label}`}
+            onPress={() => { settings.patch({ carSafeTop: pf.top, carSafeBottom: pf.bottom }); nav.notify(`已套用：${pf.label}`); }}
+            style={{ minHeight: M.btnMinH, paddingHorizontal: 20, borderRadius: M.btnRadius, backgroundColor: s.carSafeTop === pf.top && s.carSafeBottom === pf.bottom ? c.brandTint : c.surface, borderWidth: 1, borderColor: c.border, justifyContent: 'center' }}>
+            <Text style={{ color: s.carSafeTop === pf.top && s.carSafeBottom === pf.bottom ? c.tabInk : c.text, fontSize: 18, fontWeight: '600' }}>{pf.label}</Text>
+          </CarTouch>
+        ))}
+      </View>
+
       <View style={{ flexDirection: 'row', gap: M.gap }}>
         <CarTouch onPress={() => { const patch: Partial<AppSettings> = { carSafeTop: 0, carSafeBottom: 0, carSafeLeft: 0, carSafeRight: 0 }; settings.patch(patch); nav.notify('安全区让位已复位'); }}
           style={{ minHeight: M.btnMinH, paddingHorizontal: 22, borderRadius: M.btnRadius, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>

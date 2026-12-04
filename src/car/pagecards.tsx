@@ -6,7 +6,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import { Icon, type IconName } from '../theme/Icon';
 import { CarTouch } from './CarTouch';
 import { CarArt, type CarCtx } from './cards';
-import { TintLayer, tintBorder, useCarTint } from './tintcard';
+import { TintLayer, tintBorderOr, useCarTint } from './tintcard';
 import { carColors } from './carmetrics';
 import { BOARD, LIB, PODCAST, SONG, SHORTCUT, THEME } from './carpage';
 
@@ -46,7 +46,7 @@ export function CarSongCard({ title, sub, art, dur, current, onPress, onMore, wi
   const c = carColors();
   const rgb = useCarTint(art); // [1204 统一] 封面取色背景（对齐 web nm2 grid song-card）；当前播放态仍用品牌色描边
   return (
-    <View style={{ width, borderRadius: SONG.r, overflow: 'hidden', backgroundColor: c.surface, borderWidth: 1, borderColor: current ? c.brand : tintBorder(rgb, 0.16) }}>
+    <View style={{ width, borderRadius: SONG.r, overflow: 'hidden', backgroundColor: c.surface, borderWidth: 1, borderColor: current ? c.brand : tintBorderOr(rgb, 0.16, c.border) }}>
       <TintLayer rgb={rgb} />
       <CarTouch onPress={onPress} style={{ width: '100%' }}>
         <View style={{ width: '100%' }}>
@@ -111,7 +111,7 @@ export function CarPodcastCard({ title, sub, channel, art, onPress, width }: {
   return (
     <CarTouch onPress={onPress} style={{
       width, borderRadius: PODCAST.r, overflow: 'hidden', backgroundColor: c.surface,
-      borderWidth: 1, borderColor: tintBorder(rgb, 0.16),
+      borderWidth: 1, borderColor: tintBorderOr(rgb, 0.16, c.border),
     }}>
       <TintLayer rgb={rgb} />
       <View style={{ width: '100%', aspectRatio: PODCAST.coverAspect, backgroundColor: PODCAST.coverBg, overflow: 'hidden' }}>

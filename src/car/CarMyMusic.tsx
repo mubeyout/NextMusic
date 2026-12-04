@@ -1,16 +1,14 @@
 // CarMyMusic.tsx —— 车机「我的音乐」页（1:1 对齐 CAR 原型 PAGES.mymusic）
 // 歌单 = 4 个收藏快捷卡 + 我的歌单墙 + 收藏的歌手/专辑双栏｜歌手 / 专辑 / 已下载 各自成页
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
-import { Icon } from '../theme/Icon';
+import { ScrollView, Text, View } from 'react-native';
 import { usePlayer } from '../state/PlayerProvider';
 import { useNM2Nav } from '../hdnext/router';
 import { useUserMusic } from '../hdnext/screens';
 import { downloads, subscribeDownloads } from '../services/downloads';
 import type { SongItem } from '../services/server';
-import { CarPill, CarRecCard, type CarCtx } from './cards';
+import { CarArtistTile, CarPill, CarRecCard, type CarCtx } from './cards';
 import { CarCollectShortcut, CarSongCard, CarTextBtn } from './pagecards';
-import { CarTouch } from './CarTouch';
 import { carColors } from './carmetrics';
 import { PAGE, SECTION, SHORTCUT, WALL, wallCols, wallWidth } from './carpage';
 import { fmtDur } from './CarExplore';
@@ -46,6 +44,7 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
   const panelW = Math.floor((innerW - 18) / 2);
   const panelCols = wallCols(panelW, WALL.min, WALL.gap);
   const panelCardW = wallWidth(panelW, panelCols, WALL.gap);
+  const artistFavW = Math.floor((panelW - WALL.gap) / 2); // 收藏的歌手：面板内 2 列圆图
   const artistCols = 6;
   const artistW = wallWidth(innerW, artistCols, WALL.gap);
 
@@ -86,9 +85,9 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
             <CarTextBtn label="更多" onPress={() => setTab('歌手')} style={{ marginLeft: 'auto' }} />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap }}>
-            {artists.slice(0, 4).map((n, i) => (
-              <CarRecCard key={n} title={n} meta="已收藏歌手" img={allSongs.find(s => s.singer === n)?.img}
-                onPress={() => nav.go('search', { q: n, mode: 'singer' })} ctx={ctx} width={panelCardW} />
+            {artists.slice(0, 4).map(n => (
+              <CarArtistTile key={n} name={n} uri={allSongs.find(s => s.singer === n)?.img} size={panelCardW >= 190 ? 84 : 72}
+                onPress={() => nav.go('search', { q: n, mode: 'singer' })} ctx={ctx} width={artistFavW} />
             ))}
           </View>
         </View>
@@ -132,11 +131,9 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
         {playlistSection}
       </> : tab === '歌手' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap, marginTop: 13 }}>
-          {artists.map((n, i) => (
-            <View key={n} style={{ width: artistW }}>
-              <CarTouchCircle uri={allSongs.find(s => s.singer === n)?.img} label={n} onPress={() => nav.go('search', { q: n, mode: 'singer' })} />
-              <Text style={{ color: c.text, fontSize: M.title, fontWeight: '600', marginTop: 10 }} numberOfLines={1}>{n}</Text>
-            </View>
+          {artists.map(n => (
+            <CarArtistTile key={n} name={n} uri={allSongs.find(s => s.singer === n)?.img} size={72}
+              onPress={() => nav.go('search', { q: n, mode: 'singer' })} ctx={ctx} width={artistW} />
           ))}
         </View>
       ) : tab === '专辑' ? (
@@ -171,21 +168,5 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
         </>
       )}
     </ScrollView>
-  );
-}
-
-/** 歌手圆图（原型 .artist-tile：64 圆图 + 名称） */
-function CarTouchCircle({ uri, label, onPress }: { uri?: string | null; label: string; onPress: () => void }) {
-  const c = carColors();
-  return (
-    <CarTouch onPress={onPress} accessibilityLabel={label}>
-      {uri ? (
-        <Image source={{ uri }} style={{ width: 64, height: 64, borderRadius: 32 }} resizeMode="cover" />
-      ) : (
-        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="artist" size={26} color={c.text3} />
-        </View>
-      )}
-    </CarTouch>
   );
 }

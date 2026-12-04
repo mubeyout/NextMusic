@@ -4,7 +4,7 @@ import React from 'react';
 import { Image, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from '../theme/Icon';
 import { CarTouch } from './CarTouch';
-import { TintLayer, tintBorder, useCarTint } from './tintcard';
+import { TintLayer, tintBorderOr, tintRing, useCarTint } from './tintcard';
 import { carColors, type CarMetrics } from './carmetrics';
 
 export type CarCtx = { M: CarMetrics; K: number };
@@ -56,7 +56,7 @@ export function CarRecCard({ title, meta, img, onPress, onPlay, ctx, width }: {
   const { M } = ctx; const c = carColors();
   const rgb = useCarTint(img); // [1204 统一] 封面取色背景（对齐 web nm2 grid 卡）
   return (
-    <View style={{ width, borderWidth: 1, borderColor: tintBorder(rgb, 0.16), borderRadius: M.cardRadius, overflow: 'hidden', backgroundColor: c.surface }}>
+    <View style={{ width, borderWidth: 1, borderColor: tintBorderOr(rgb, 0.16, c.border), borderRadius: M.cardRadius, overflow: 'hidden', backgroundColor: c.surface }}>
       <TintLayer rgb={rgb} />
       <CarTouch onPress={onPress} style={{ width: '100%' }}>
         <View style={{ width: '100%' }}>
@@ -90,7 +90,7 @@ export function CarResumeItem({ title, sub, img, onPress, ctx, width }: {
   return (
     <CarTouch onPress={onPress} style={{
       width, flexDirection: 'row', alignItems: 'center', gap: M.resumeGap, padding: M.resumePad,
-      backgroundColor: c.surface, borderWidth: 1, borderColor: tintBorder(rgb, 0.24), borderRadius: M.resumeRadius, overflow: 'hidden',
+      backgroundColor: c.surface, borderWidth: 1, borderColor: tintBorderOr(rgb, 0.24, c.border), borderRadius: M.resumeRadius, overflow: 'hidden',
     }}>
       <TintLayer rgb={rgb} row />
       <CarArt uri={img} style={{ width: M.resumeImg, height: M.resumeImg }} radius={M.resumeImgRadius} icon={24} />
@@ -99,6 +99,22 @@ export function CarResumeItem({ title, sub, img, onPress, ctx, width }: {
         {sub ? <Text style={{ color: c.text2, fontSize: M.resumeSmallFs, marginTop: 6 }} numberOfLines={1}>{sub}</Text> : null}
       </View>
       <Icon name="play" size={24} color={c.text2} />
+    </CarTouch>
+  );
+}
+
+/** 歌手圆图（原型 .artist-tile：圆图 + 名称；1204b 起圆环随封面取色，替换方卡形态） */
+export function CarArtistTile({ uri, name, onPress, ctx, width, size = 64 }: {
+  uri?: string | null; name: string; onPress: () => void; ctx: CarCtx; width?: number; size?: number;
+}) {
+  const { M } = ctx; const c = carColors();
+  const rgb = useCarTint(uri);
+  return (
+    <CarTouch onPress={onPress} accessibilityLabel={name} style={{ width, alignItems: 'center' }}>
+      <View style={[{ width: size + 6, height: size + 6, borderRadius: (size + 6) / 2, alignItems: 'center', justifyContent: 'center' }, tintRing(rgb, 0.44, 2)]}>
+        <CarArt uri={uri} style={{ width: size, height: size }} radius={size / 2} icon={Math.round(size * 0.42)} />
+      </View>
+      <Text style={{ color: c.text, fontSize: M.title, fontWeight: '600', marginTop: 10, maxWidth: '100%', textAlign: 'center' }} numberOfLines={1}>{name}</Text>
     </CarTouch>
   );
 }

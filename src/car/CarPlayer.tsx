@@ -2,6 +2,7 @@
 // header(返回 | 歌曲/歌词 | 主题+音质) → grid(方形封面 | eyebrow + 舞台(歌曲信息/歌词两行) + 进度 + 三控 + 工具排)
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Text, View } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import { Icon } from '../theme/Icon';
 import { usePlayer, usePlayerProgress } from '../state/PlayerProvider';
 import { useFav } from '../state/useFav';
@@ -11,6 +12,7 @@ import { settings, useSettings, QUALITY_LABEL } from '../services/settings';
 import { fixCoverUrl } from '../utils/cover';
 import { useNM2Nav } from '../hdnext/router';
 import { CarSeek, CarTimes } from './CarSeek';
+import { useCarTint } from './tintcard';
 import { CarTouch } from './CarTouch';
 import { carColors, carDiscSize, carPlayerGap, type CarMetrics } from './carmetrics';
 
@@ -63,6 +65,7 @@ export function CarPlayer({ M, canvasW, onClose }: { M: CarMetrics; canvasW: num
   const colB = Math.max(0, Math.min(M.pGridColB, avail - gap - colA));
   const disc = carDiscSize(colA, M);
   const img = song ? fixCoverUrl(song.img) : undefined;
+  const tint = useCarTint(img); // [1204b] 播放页氛围底：与卡片同源取色
 
   const toolBtn = {
     minHeight: M.pToolBtnMinH, paddingHorizontal: M.pToolBtnPadX, borderRadius: M.pToolBtnRadius,
@@ -77,6 +80,16 @@ export function CarPlayer({ M, canvasW, onClose }: { M: CarMetrics; canvasW: num
 
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: c.bg }}>
+      {/* 氛围底：顶部封面色光晕渐隐到页面底色（不做整图模糊——白/黑封面会把整屏染灰） */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+        {appearance.light ? (
+          <LinearGradient colors={[`rgba(${tint || '210,214,220'},0.34)`, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,1)']} locations={[0, 0.5, 1]}
+            style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        ) : (
+          <LinearGradient colors={[`rgba(${tint || '22,22,24'},0.34)`, `rgba(${tint || '22,22,24'},0.10)`, 'rgba(9,9,10,1)']} locations={[0, 0.45, 1]}
+            style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        )}
+      </View>
       {/* header：左返回 / 中视图页签 / 右主题+音质 */}
       <View style={{ height: M.pHeadH, paddingVertical: M.pHeadPadV, paddingHorizontal: M.pHeadPadX, flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1, alignItems: 'flex-start' }}>
@@ -98,9 +111,6 @@ export function CarPlayer({ M, canvasW, onClose }: { M: CarMetrics; canvasW: num
           })}
         </View>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: M.pToolGap }}>
-          <CarTouch onPress={() => settings.patch({ light: !appearance.light, pureBlack: false })} accessibilityLabel="切换主题" style={headBtn}>
-            <Icon name={appearance.light ? 'moon' : 'sun'} size={24} color={c.text2} />
-          </CarTouch>
           <CarTouch onPress={() => nav.openModal({ type: 'quality' })} accessibilityLabel="播放音质" style={headBtn}>
             <Text style={{ color: c.text2, fontSize: M.pToolFs }} numberOfLines={1}>{QUALITY_LABEL[settings.get().playQuality]}</Text>
           </CarTouch>
