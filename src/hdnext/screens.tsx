@@ -134,7 +134,7 @@ export function HomeScreen() {
       <View dataSet={nm('rail-x')}>{rec.data.songs.slice(0, 12).map((s, i) => <View key={`${s.source}:${s.songmid}:${i}`} dataSet={nm('rail-item')}><SongCard song={s} songs={rec.data.songs} onPlay={playSong} /></View>)}</View>
     </Section> : null}
     <Section title="我的歌单" more="查看全部 ›" onMore={() => nav.go('mymusic')}>
-      {user.playlists.length ? <Grid variant="six">{user.playlists.slice(0, 5).map(pl => <CoverCard key={pl.key} item={pl} sub={`${pl.total} 首歌曲`} onOpen={() => nav.go('playlist', { title: pl.name, songs: pl.songs, localId: pl.localId, cover: pl.img })} />)}</Grid>
+      {user.playlists.length ? <Grid variant="six">{user.playlists.slice(0, 5).map(pl => <CoverCard key={pl.key} item={pl} sub={`${pl.total} 首歌曲`} onOpen={() => nav.go('playlist', { title: pl.name, songs: pl.songs, localId: (pl as any).localId, cover: pl.img })} />)}</Grid>
         : <Empty title="创建你的第一张歌单" sub="收藏和导入的音乐会出现在这里" action={<Button title="导入歌单" onPress={() => nav.go('import')} />} />}
     </Section>
     <Section title="最近播放" more="全部记录 ›" onMore={() => nav.go('recent')}>
@@ -403,7 +403,7 @@ export function MyMusicScreen() {
         </View>
         <View dataSet={nm('playlist-grid')}>
           <PlaylistTile name="我喜欢的" sub={`${user.favorites.length} 首 · 收藏`} favorite onOpen={() => nav.go('favorites')} />
-          {user.playlists.map(pl => <PlaylistTile key={pl.key} name={pl.name} sub={`${pl.total} 首 · 同步歌单`} cover={pl.img} seed={pl.key} onOpen={() => nav.go('playlist', { title: pl.name, songs: pl.songs, localId: pl.localId, cover: pl.img })} />)}
+          {user.playlists.map(pl => <PlaylistTile key={pl.key} name={pl.name} sub={`${pl.total} 首 · 同步歌单`} cover={pl.img} seed={pl.key} onOpen={() => nav.go('playlist', { title: pl.name, songs: pl.songs, localId: (pl as any).localId, cover: pl.img })} />)}
         </View>
       </View>
     </> : tab === '歌手' ? <Grid variant="six">{artists.map(n => <Press key={n} name="artist-card" onPress={() => nav.go('search', { q: n, mode: 'singer' })}><View dataSet={nm('artist-art')}><Art uri={allSongs.find(s => s.singer === n)?.img} icon="artist" round /></View><Text dataSet={nm('card-title')}>{n}</Text></Press>)}</Grid>
@@ -573,7 +573,7 @@ export function ProviderScreen() {
   const [wdPath, setWdPath] = useState('/');
   const [filter, setFilter] = useState(''); const [view, setView] = useState<'grid' | 'list'>('grid'); const [sortName, setSortName] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
-  const searchRef = React.useRef<TextInput>(null);
+  const searchRef = React.useRef<any>(null);
 
   useEffect(() => {
     if (!existing || existing.type === 'webdav') return;

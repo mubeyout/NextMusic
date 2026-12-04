@@ -140,7 +140,7 @@ function AvatarButton({ go }: { go: (n: string) => void }) {
 }
 
 function NavItem({ route, icon, label, active, labels, first, onPress }: { route: string; icon: string; label: string; active: boolean; labels: boolean; first?: boolean; onPress: () => void }) {
-  return <Press name="nav-item" active={active} onPress={onPress} label={label} tvFirst={first} leftAnchor={first} style={labels ? undefined : { justifyContent: 'center' }}><Icon name={icon} size={18} color={active ? '#1ed760' : '#a2a2a2'} />{labels ? <Text dataSet={nm('nav-text')}>{label}</Text> : null}</Press>;
+  return <Press name="nav-item" active={active} onPress={onPress} label={label} tvFirst={first} leftAnchor={first} style={labels ? undefined : { justifyContent: 'center' }}><Icon name={icon as any} size={18} color={active ? '#1ed760' : '#a2a2a2'} />{labels ? <Text dataSet={nm('nav-text')}>{label}</Text> : null}</Press>;
 }
 
 export function Screen({ route }: { route: NM2Route }) {
@@ -194,7 +194,7 @@ export function ModalHost() {
     <View dataSet={nm('modal-head')}><Text dataSet={nm('modal-title')}>{nav.modal?.title || (type === 'song' ? '歌曲操作' : type === 'quality' ? '播放音质' : type === 'speed' ? '播放设置' : type === 'sleep' ? '定时停止' : type === 'options' ? '播放设置' : type === 'playlists' ? '收藏到歌单' : '设置')}</Text><IconButton icon="close" label="关闭" onPress={close} tvFirst /></View>
     {type === 'song' && song ? <><View dataSet={nm('setting-row')}><View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden' }}><Artwork song={song} /></View><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{song.name}</Text><Text dataSet={nm('setting-help')}>{song.singer}</Text></View></View>
       <ModalRow icon="play" title="立即播放" onPress={() => { p.playSong(song, p.queue.length ? p.queue : [song]); close(); }} /><ModalRow icon="next" title="下一首播放" onPress={() => { p.playNextUp(song); close(); nav.notify('已设为下一首'); }} />
-      <ModalRow icon="add" title="添加到队列" onPress={() => { p.appendQueue(song); close(); nav.notify('已加入队列'); }} /><ModalRow icon="heart" title={fav.faved ? '取消收藏' : '收藏到歌单'} onPress={() => { if (fav.faved) { void fav.toggle(); close(); nav.notify('已取消收藏'); } else nav.openModal({ type: 'playlists', song, title: '收藏到歌单' }); }} />
+      <ModalRow icon="add" title="添加到队列" onPress={() => { p.appendQueue([song]); close(); nav.notify('已加入队列'); }} /><ModalRow icon="heart" title={fav.faved ? '取消收藏' : '收藏到歌单'} onPress={() => { if (fav.faved) { void fav.toggle(); close(); nav.notify('已取消收藏'); } else nav.openModal({ type: 'playlists', song, title: '收藏到歌单' }); }} />
       <ModalRow icon="download" title="下载歌曲" onPress={() => download(song)} />
       <ModalRow icon="comments" title="查看评论" onPress={() => { close(); nav.go('comments', { song }); }} /><ModalRow icon="artist" title="搜索歌手" onPress={() => { close(); nav.go('search', { q: song.singer }); }} /></>
       : type === 'playlists' ? <>{song ? <ModalRow icon="heart" title="我喜欢的" sub={fav.faved ? '已收藏 · 点击取消' : '收藏到这里'} onPress={() => { fav.toggle(); close(); }} /> : null}
@@ -212,7 +212,7 @@ export function ModalHost() {
   </View></View>;
 }
 function ModalRow({ icon, title, sub, onPress }: { icon: string; title: string; sub?: string; onPress: () => void }) {
-  return <Press name="setting-row" onPress={onPress}><Icon name={icon} size={18} color="#b3b3b3" /><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{title}</Text>{sub ? <Text dataSet={nm('setting-help')}>{sub}</Text> : null}</View><Icon name="chevronright" size={14} color="#737373" /></Press>;
+  return <Press name="setting-row" onPress={onPress}><Icon name={icon as any} size={18} color="#b3b3b3" /><View dataSet={nm('setting-copy')}><Text dataSet={nm('setting-label')}>{title}</Text>{sub ? <Text dataSet={nm('setting-help')}>{sub}</Text> : null}</View><Icon name="chevronright" size={14} color="#737373" /></Press>;
 }
 function Artwork({ song }: { song: SongItem }) { return song.img ? <Image source={{ uri: song.img }} style={{ width: '100%', height: '100%' }} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="music" size={22} color={GREEN} /></View>; }
 

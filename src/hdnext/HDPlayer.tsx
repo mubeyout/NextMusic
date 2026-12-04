@@ -18,7 +18,7 @@ export function SeekBar({ large = false }: { large?: boolean }) {
   const ratio = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
   return <View dataSet={nm('seek-line')}>
     <Text dataSet={nm('time')}>{formatTime(position)}</Text>
-    <Pressable dataSet={nm('seek')} onLayout={e => setWidth(e.nativeEvent.layout.width || 1)} onPress={e => { const x = e.nativeEvent.locationX || 0; if (duration) seekTo((x / width) * duration); }}>
+    <Pressable dataSet={nm('seek')} onLayout={(e: any) => setWidth(e.nativeEvent.layout.width || 1)} onPress={(e: any) => { const x = e.nativeEvent.locationX || 0; if (duration) seekTo((x / width) * duration); }}>
       <View dataSet={nm('seek-track')}><View dataSet={nm('seek-fill')} style={{ width: `${ratio * 100}%`, height: large ? 5 : 3 }} /></View>
     </Pressable>
     <Text dataSet={nm('time')}>{formatTime(duration)}</Text>

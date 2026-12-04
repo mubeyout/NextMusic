@@ -27,7 +27,7 @@ export const Animated = RN.Animated;
 export const Easing = RN.Easing;
 export const I18nManager = RN.I18nManager;
 export const DeviceEventEmitter = RN.DeviceEventEmitter;
-export const ScrollView = React.forwardRef((p: any, ref: any) => <RN.ScrollView ref={ref} {...p} focusable={false} />);
+export const ScrollView: React.ComponentType<any> = React.forwardRef((p: any, ref: any) => <RN.ScrollView ref={ref} {...p} focusable={false} />);
 export const ActivityIndicator = RN.ActivityIndicator;
 export const RefreshControl = RN.RefreshControl;
 export const FlatList = RN.FlatList;
@@ -202,7 +202,7 @@ function body(name, ds, me, ctx, res, children) {
   return { st, inner, calc, next: kid(me, name, ds, res) };
 }
 
-export const View = React.forwardRef(function NmView(props, ref) {
+export const View: React.ComponentType<any> = React.forwardRef(function NmView(props, ref) {
   const ctx = useContext(Ctx);
   const ds = props.dataSet; const name = ds && ds.nm2;
   const rest = without(props, ['dataSet', 'style', 'children']);
@@ -234,7 +234,7 @@ export const View = React.forwardRef(function NmView(props, ref) {
   return node;
 });
 
-export const Text = React.forwardRef(function NmText(props, ref) {
+export const Text: React.ComponentType<any> = React.forwardRef(function NmText(props, ref) {
   const ctx = useContext(Ctx);
   const ds = props.dataSet; const name = ds && ds.nm2;
   const rest = without(props, ['dataSet', 'style', 'numberOfLines', 'children']);
@@ -248,7 +248,7 @@ export const Text = React.forwardRef(function NmText(props, ref) {
   );
 });
 
-export const Pressable = React.forwardRef(function NmPress(props, ref) {
+export const Pressable: React.ComponentType<any> = React.forwardRef(function NmPress(props, ref) {
   const ctx = useContext(Ctx);
   const ds = props.dataSet; const name = ds && ds.nm2;
   const rest = without(props, ['dataSet', 'style', 'children']);
@@ -271,7 +271,7 @@ export const Pressable = React.forwardRef(function NmPress(props, ref) {
   );
 });
 
-export const Image = React.forwardRef(function NmImage(props, ref) {
+export const Image: React.ComponentType<any> = React.forwardRef(function NmImage(props, ref) {
   const ctx = useContext(Ctx);
   const ds = props.dataSet; const name = ds && ds.nm2;
   const rest = without(props, ['dataSet', 'style', 'resizeMode', 'source']);
@@ -281,7 +281,7 @@ export const Image = React.forwardRef(function NmImage(props, ref) {
   return <RN.Image ref={ref} {...rest} source={cleanSource(props.source)} resizeMode={fit} style={[anc.s, own ? own.v : null, fixStyle(props.style, ctx.K)]} />;
 });
 
-export const TextInput = React.forwardRef(function NmInput(props, ref) {
+export const TextInput: React.ComponentType<any> = React.forwardRef(function NmInput(props, ref) {
   const ctx = useContext(Ctx);
   const ds = props.dataSet; const name = ds && ds.nm2;
   const rest = without(props, ['dataSet', 'style']);

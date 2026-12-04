@@ -129,7 +129,7 @@ export function Press({ children, onPress, onLongPress, name, variant, active, d
 
 export function Page({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
   const body = <View dataSet={nm('page')} style={styles.page}>{children}</View>;
-  const ref = React.useRef<ScrollView>(null);
+  const ref = React.useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => ref.current?.scrollTo({ y: 0, animated: false }), 0); return () => clearTimeout(t); }, []);
   if (!scroll) return <View style={styles.fill}>{body}</View>;
   return <ScrollView ref={ref} style={styles.fill} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>;
@@ -179,7 +179,7 @@ export function Grid({ children, variant, min = 158, maxCols = 6 }: {
   const gap = tune.gap; const minW = Math.max(min, tune.min);
   const cols = Math.max(1, Math.min(maxCols, width ? Math.floor((width + gap) / (minW + gap)) : 2));
   const itemWidth = width ? (width - (cols - 1) * gap) / cols : undefined;
-  return <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+  return <View onLayout={(e: any) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
     {React.Children.map(children, (child, i) => <View key={(child as React.ReactElement)?.key || i} style={{ width: itemWidth, minWidth: 0 }}>{child}</View>)}
   </View>;
 }
@@ -192,7 +192,7 @@ export function Art({ uri, fallback, style, icon = 'music', round = false, seed 
   const grad = coverGradient(seed || uri || icon);
   return <View style={[{ width: '100%', height: '100%', overflow: 'hidden', backgroundColor: '#232323' }, round && { borderRadius: 999 }, style]}>
     {source ? <Image source={source} onError={() => setFailed(true)} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
-      : <View dataSet={nm('cover-fallback')} style={{ background: grad }}><Icon name={icon} size={30} color="#ffffff80" /></View>}
+      : <View dataSet={nm('cover-fallback')} style={{ background: grad }}><Icon name={icon as any} size={30} color="#ffffff80" /></View>}
   </View>;
 }
 
@@ -282,13 +282,13 @@ export function Button({ title, icon, onPress, primary, danger, disabled, tvFirs
   title: string; icon?: string; onPress?: () => void; primary?: boolean; danger?: boolean; disabled?: boolean; tvFirst?: boolean;
 }) {
   return <Press name="btn" variant={primary ? 'primary' : danger ? 'danger' : undefined} onPress={onPress} disabled={disabled} label={title} tvFirst={tvFirst}>
-    {icon ? <Icon name={icon} size={15} color={primary ? '#06130b' : danger ? '#ff6b75' : '#b3b3b3'} /> : null}
+    {icon ? <Icon name={icon as any} size={15} color={primary ? '#06130b' : danger ? '#ff6b75' : '#b3b3b3'} /> : null}
     <Text dataSet={nm('btn-text')}>{title}</Text>
   </Press>;
 }
 
 export function IconButton({ icon, onPress, label, active, size = 18, tvFirst }: { icon: string; onPress?: () => void; label: string; active?: boolean; size?: number; tvFirst?: boolean }) {
-  return <Press name="icon-btn" onPress={onPress} label={label} active={active} tvFirst={tvFirst}><Icon name={icon} size={size} color={active ? GREEN : '#b3b3b3'} /></Press>;
+  return <Press name="icon-btn" onPress={onPress} label={label} active={active} tvFirst={tvFirst}><Icon name={icon as any} size={size} color={active ? GREEN : '#b3b3b3'} /></Press>;
 }
 
 export function Field({ label, value, onChangeText, placeholder, secure, onSubmit }: {
@@ -301,8 +301,8 @@ export function Field({ label, value, onChangeText, placeholder, secure, onSubmi
   </View>;
 }
 
-export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  return <Press name="switch" active={value} onPress={() => onChange(!value)} label={label}><View dataSet={nm('switch-dot')} /></Press>;
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return <Press name="switch" active={value} onPress={() => onChange(!value)} label={label || '开关'}><View dataSet={nm('switch-dot')} /></Press>;
 }
 
 export function SettingRow({ label, help, value, onPress, toggle, onToggle }: {

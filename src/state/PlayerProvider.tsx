@@ -75,6 +75,8 @@ interface PlayerCtx {
   /** web 播放器功能对齐:睡眠定时(剩余秒;null=未启用) */
   sleepRemain: number | null;
   enableSleep: (minutes: number | null) => void;
+  /** [hdnext 1204] cancel sleep timer (desktop-parity API) */
+  disableSleep: () => void;
 }
 
 const Ctx = createContext<PlayerCtx>(null as unknown as PlayerCtx);
@@ -1216,8 +1218,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       },
     };
   }, [toggle, skipNext, skipPrev, seekTo]);
+  // [hdnext 1204] disableSleep = enableSleep(null)
+  const disableSleep = useCallback(() => { enableSleep(null); }, [enableSleep]);
   // [老板 1011 15:16] 主值 memo 化(不含 position/duration)——provider 仅在曲目/播放态/队列等实质变化时重渲染;进度走 PCtx
-  const mainValue = React.useMemo(() => ({ queue, current, playing, shuffle, repeat, setShuffle, cycleRepeat, playSong, toggle, skipNext, skipPrev, seekTo, clearQueue, cast, startCast, stopCast, rebuildAudio, appendQueue, playNextUp, reorderQueue, speed, setSpeed, sleepRemain, enableSleep }), [queue, current, playing, shuffle, repeat, setShuffle, cycleRepeat, playSong, toggle, skipNext, skipPrev, seekTo, clearQueue, cast, startCast, stopCast, rebuildAudio, appendQueue, playNextUp, reorderQueue, speed, setSpeed, sleepRemain, enableSleep]);
+  const mainValue = React.useMemo(() => ({ queue, current, playing, shuffle, repeat, setShuffle, cycleRepeat, playSong, toggle, skipNext, skipPrev, seekTo, clearQueue, cast, startCast, stopCast, rebuildAudio, appendQueue, playNextUp, reorderQueue, speed, setSpeed, sleepRemain, enableSleep, disableSleep }), [queue, current, playing, shuffle, repeat, setShuffle, cycleRepeat, playSong, toggle, skipNext, skipPrev, seekTo, clearQueue, cast, startCast, stopCast, rebuildAudio, appendQueue, playNextUp, reorderQueue, speed, setSpeed, sleepRemain, enableSleep, disableSleep]);
   const progressValue = React.useMemo(() => ({ position, duration }), [position, duration]);
   return (
     <Ctx.Provider value={mainValue}>

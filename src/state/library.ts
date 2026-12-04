@@ -39,6 +39,18 @@ function writeAll(list: LocalPlaylist[]) {
 let uid = Date.now();
 export const library = {
   all: readAll,
+  // [hdnext 1204] backup-restore: replace all local playlists (desktop-parity API)
+  replaceAll(lists: Array<Partial<LocalPlaylist>>): void {
+    const now = Date.now();
+    const out = (lists || []).map((p, i) => ({
+      ...p,
+      id: (p && p.id) || ('pl-r-' + now + '-' + i),
+      name: (p && p.name) || ('歌单 ' + (i + 1)),
+      createdAt: (p && p.createdAt) || now,
+      songs: Array.isArray(p && p.songs) ? (p.songs as SongItem[]) : [],
+    }));
+    writeAll(out);
+  },
   subscribe(f: Sub): () => void { subs.add(f); return () => { subs.delete(f); }; },
   get(id: string) { return readAll().find(p => p.id === id); },
   create(name: string, songs: SongItem[] = [], meta: Partial<LocalPlaylist> = {}): LocalPlaylist {
