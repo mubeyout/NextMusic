@@ -1,11 +1,14 @@
 // cards.tsx —— 车机卡片件（1:1 对齐 CAR 原型 car.css）
 // recommend-card / car-resume / pill / section-head / shortcut；全部按 carmetrics 度量，颜色走共享 token。
 import React from 'react';
-import { Image, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from '../theme/Icon';
 import { CarTouch } from './CarTouch';
 import { TintLayer, tintBorderOr, tintRing, useCarTint } from './tintcard';
 import { carColors, type CarMetrics } from './carmetrics';
+import { C } from '../theme/tokens';
+import { CAR, CAR_FS } from './cartokens';
+import type { SongItem } from '../services/server';
 
 export type CarCtx = { M: CarMetrics; K: number };
 
@@ -168,3 +171,53 @@ export function CarShortcut({ icon, title, sub, tint, onPress, ctx, style }: {
     </CarTouch>
   );
 }
+
+
+// [1204 fix] CarSongRow re-add: 12-04 car refactor removed it from cards but 5 imports left; impl from sanin1 line
+export function CarSongRow({ song, onPress, dense, tight }: { song: SongItem; onPress: () => void; dense?: boolean; tight?: boolean }) {
+  return (
+    <CarTouch onPress={onPress} style={tight ? st.songRowTight : dense ? st.songRowDense : st.songRow}>
+      {song.img
+        ? <Image source={{ uri: song.img }} style={tight ? st.songArtTight : dense ? st.songArtDense : st.songArt} />
+        : <View style={[dense ? st.songArtDense : st.songArt, { backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' }]}><Icon name="music" size={20} color={C.text3} /></View>}
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text style={st.songName} numberOfLines={1}>{song.name}</Text>
+        <Text style={st.songSub} numberOfLines={1}>{song.singer}{song.albumName ? ` · ${song.albumName}` : ''}</Text>
+      </View>
+      {song.interval ? <Text style={st.songTime}>{song.interval}</Text> : null}
+    </CarTouch>
+  );
+}
+
+const st = {
+  bigCard: { height: CAR.bigCard.h, borderRadius: CAR.bigCard.r, flexDirection: 'row' as const, alignItems: 'center' as const, paddingHorizontal: 24, gap: 16, flex: 1 },
+  bigTexts: { flex: 1, gap: 5 },
+  bigBadge: { color: '#FFFFFFCC', fontSize: CAR_FS.sub, fontWeight: '600' as const },
+  bigTitle: { color: '#FFFFFF', fontSize: CAR_FS.title, fontWeight: '800' as const },
+  bigSub: { color: '#FFFFFFA8', fontSize: CAR_FS.sub },
+  bigPlay: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF38', alignItems: 'center' as const, justifyContent: 'center' as const },
+  recCard: { width: CAR.recCard.w, gap: 7 },
+  recArt: { width: CAR.recCard.w, height: CAR.recCard.w, borderRadius: CAR.recCard.r },
+  recPlay: { position: 'absolute' as const, right: 4, top: CAR.recCard.w - 46, width: 38, height: 38, borderRadius: 19, backgroundColor: '#00000066', alignItems: 'center' as const, justifyContent: 'center' as const },
+  recName: { color: C.text, fontSize: CAR_FS.mini, fontWeight: '500' as const },
+  recSub: { color: C.text3, fontSize: CAR_FS.mini },
+  songRow: { height: CAR.songRow.h, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' }, // [v7.9] 64 密度行
+  songArt: { width: CAR.songRow.art, height: CAR.songRow.art, borderRadius: CAR.songRow.r },
+  songName: { color: C.text, fontSize: CAR_FS.body, fontWeight: '600' as const },
+  songSub: { color: C.text3, fontSize: CAR_FS.mini },
+  songTime: { color: C.text3, fontSize: CAR_FS.sub },
+  // [v7.9 QQ对齐 1110] 紧凑档并入 64 密度行/148 竖卡
+  bigCardDense: { height: 132, paddingHorizontal: 20, gap: 13 },
+  songRowDense: { height: 60, gap: 12, borderBottomColor: 'rgba(255,255,255,0.07)' },
+  songRowTight: { height: 52, gap: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' },
+  songArtTight: { width: 40, height: 40, borderRadius: 8 },
+  songArtDense: { width: 48, height: 48, borderRadius: 8 },
+  recArtDense: { width: 148, height: 148, borderRadius: 12 },
+  recPlayDense: { position: 'absolute' as const, right: 4, top: 78, width: 34, height: 34, borderRadius: 17, backgroundColor: '#00000066', alignItems: 'center' as const, justifyContent: 'center' as const },
+};
+
+const stCompat = StyleSheet.create({
+    songRow: { height: CAR.songRow.h, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' },
+    songRowDense: { height: 60, gap: 12, borderBottomColor: 'rgba(255,255,255,0.07)' },
+    songRowTight: { height: 52, gap: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)' },
+});

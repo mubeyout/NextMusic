@@ -174,13 +174,19 @@ function build(cssText) {
     const media = parseMedia(r.media);
     r.sel.split(',').forEach(function (one) {
       const parts = one.trim().split(/\s+(?![^(]*\))/);
-      const t = compound(parts[parts.length - 1]); const a = parts.length > 1 ? compound(parts[parts.length - 2]) : null;
-      if (t.bad || (a && (a.bad || !a.name || a.pseudo))) return;
+      const comps = parts.map(compound);
+      const t = comps[comps.length - 1]; const a = comps.length > 1 ? comps[comps.length - 2] : null;
+      let th = null, ly = null;
+      comps.forEach(function (x) { if (x.theme) th = x.theme; if (x.layout) ly = x.layout; });
+      if (t.bad || comps.some(function (x) { return x.bad; }) || (a && (!a.name || a.pseudo))) return;
+      // 祖先链：紧邻祖先必须带 data-nm2（保持既有约束），更外层的命名祖先一并参与匹配（车机 CSS 需要 shell[car] > modal > row）
+      const ancList = comps.slice(0, -1).filter(function (x) { return x.name && !x.pseudo; })
+        .map(function (x) { return { n: x.name, v: x.variant, a: x.active, t: x.theme, l: x.layout }; });
       const target = t.name || (t.el === 'img' ? '@img' : t.el === 'input' ? '@input' : null);
       if (!target) return;
       (IDX[target] = IDX[target] || []).push({
-        o: order, pseudo: t.pseudo, f: { v: t.variant, a: t.active, t: t.theme, l: t.layout },
-        anc: a ? { n: a.name, v: a.variant, a: a.active, t: a.theme, l: a.layout } : null, decls: r.decls, media: media,
+        o: order, pseudo: t.pseudo, f: { v: t.variant, a: t.active, t: th || t.theme, l: ly || t.layout },
+        ancs: ancList.length ? ancList : null, decls: r.decls, media: media,
       });
     });
   });
@@ -276,7 +282,7 @@ function build(cssText) {
       if (r.media && !(c.w >= r.media.min && c.w <= r.media.max)) continue;
       if (state ? r.pseudo !== state : (r.pseudo && PS[r.pseudo])) continue;
       if (!fOk(r.f, el, c)) continue;
-      if (r.anc && !ancOk(r.anc, c)) continue;
+      if (r.ancs && !r.ancs.every(function (x) { return ancOk(x, c); })) continue;
       for (let j = 0; j < r.decls.length; j++) { const v = strip(rv(r.decls[j][1], c.theme)); if (v) decl(r.decls[j][0], v, c.K, res.s, res.ex, res.tx); }
     }
     const tk = ['color', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'textAlign', 'textTransform'];
@@ -305,7 +311,7 @@ function build(cssText) {
     const arr = IDX[name] || []; let col = 0, cs = 1, row = 0, rs = 1;
     for (let i = 0; i < arr.length; i++) {
       const r = arr[i];
-      if (r.pseudo || r.anc || (r.media && !(c.w >= r.media.min && c.w <= r.media.max)) || !fOk(r.f, el || {}, c)) continue;
+      if (r.pseudo || r.ancs || (r.media && !(c.w >= r.media.min && c.w <= r.media.max)) || !fOk(r.f, el || {}, c)) continue;
       for (let j = 0; j < r.decls.length; j++) {
         const d = r.decls[j]; const t = d[1].replace(/\s+/g, '');
         let m;
@@ -318,5 +324,4 @@ function build(cssText) {
   return { style: style, textStyle: textStyle, placement: placement, unknown: unknown, vars: VARS, rules: rules.length, targets: Object.keys(IDX).length };
 }
 
-exports.build = build;
-exports.parseCss = parseCss;
+export { build, parseCss };
