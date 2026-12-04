@@ -12,7 +12,7 @@ class VersionModule(reactContext: ReactApplicationContext) : ReactContextBaseJav
     override fun getConstants(): Map<String, Any> = mapOf(
         "versionName" to BuildConfig.VERSION_NAME,
         "versionCode" to BuildConfig.VERSION_CODE.toLong(),
-        "flavor" to BuildConfig.FLAVOR, // phone / hd —— JS 层 UI 分流
+        "flavor" to BuildConfig.FLAVOR, // 恒 "phone"（单包三合一，形态运行时自适应）；字段保留供 JS 层兼容
         // 1028 车机适配:设备形态(tv=电视/car=车机/normal)——车机触摸直点输入框/底部 bar 让位要用
         // 1122 实锤:小米电视 uiMode=normal 且 1920x1080@320dpi=960dp 横屏,被宽屏兜底误判 car → 进 CarShell 旧车机壳;
         // 先查系统电视特征(television/leanback)优先判 tv,特征缺失再走宽屏车机兜底。

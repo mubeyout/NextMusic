@@ -7,9 +7,10 @@
 
 | 端 | 形态 | 构建 | 代码组成 |
 |----|------|------|---------|
-| phone | 手机竖版 | `assemblePhoneRelease` | L0 + L1 |
-| HD | 车机/TV 横版（包名 .hd） | `assembleHdRelease` | L0 + L2 + **L1 桥接子集** |
-| desktop | RN-Web + Electron（**渲染 HD 形态**） | `cd desktop && npm run build` | 同 HD 树 + `Platform.OS==='web'` 适配 |
+| phone APK（三合一） | 手机竖版 + 车机/TV/Pad 横版（运行时自适应，包名 `com.mubeyworks.nextmusic`） | `assemblePhoneRelease` | L0 + L1 + L2 + **L1 桥接子集** |
+| desktop | RN-Web + Electron（**渲染 HD 形态**，`APP_FLAVOR=hd`） | `cd desktop && npm run build` | 同 HD 树 + `Platform.OS==='web'` 适配 |
+
+> 独立 `hd` flavor（包名 `.hd` 的旧电视版）已移除：TV/车机一律装 phone APK；`APP_FLAVOR=hd` 仅指 web/桌面的 HD 形态。
 
 ## 分层（依赖只能自上而下）
 

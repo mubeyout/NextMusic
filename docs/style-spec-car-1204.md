@@ -107,6 +107,6 @@
 
 ## 十、验证
 
-- 构建：`NextMusic/android` → `JAVA_HOME=/opt/jdk-17.0.21+9 ./gradlew assembleHdRelease`（包名 `.hd`）。
+- 构建：`NextMusic/android` → `JAVA_HOME=/opt/jdk-17.0.21+9 ./gradlew assemblePhoneRelease`（三合一包 `com.mubeyworks.nextmusic`，车机形态运行时自适应；独立 `.hd` flavor 已移除）。
 - 设备：LG（LM-V409N，adb `LMV409N5d910afc`，1920×1080 横屏模拟），设置 → 外观 → 界面形态 → 车机。
 - 截图：`NextMusic/.work/shots-1204b/`。

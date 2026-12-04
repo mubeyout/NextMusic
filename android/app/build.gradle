@@ -8,7 +8,7 @@ apply plugin: "com.facebook.react"
  */
 react {
     /* Debug variants skip JS bundling and load from Metro */
-    debuggableVariants = ["phoneDebug", "hdDebug"]
+    debuggableVariants = ["phoneDebug"]
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'
     // root = file("../../")
     //   The folder where the react-native NPM package is. Default is ../../node_modules/react-native
@@ -80,19 +80,12 @@ android {
 
     namespace "com.mubeyworks.nextmusic"
 
-    // HD（车机/TV）与手机同仓分流：hd = 独立包名(.hd 后缀可共存) + 横屏 leanback 壳，JS 层 BuildConfig.FLAVOR 分流 UI
+    // 单包三合一：手机 / 车机 / TV 形态由 JS 层运行时自适应（uiMode + 屏幕判定），不再有独立 hd 包（包名 .hd 的旧电视线已移除）。
+    // ui 维度与 phone flavor 保留：任务名 assemblePhoneRelease / 产物路径 apk/phone / BuildConfig.FLAVOR 均不变。
     flavorDimensions "ui"
     productFlavors {
         phone {
             dimension "ui"
-        }
-        hd {
-            dimension "ui"
-            applicationIdSuffix ".hd"
-            versionNameSuffix "-hd"
-            // HD 独立版本线:与 phone 共享 default,但可单独越号更新(当前 hd v2)
-            versionCode 190
-            versionName "1.4.7" // v1.4.7-hd(1128:TV 放行 car 形态——FF=car 时 HD 壳让位)
         }
     }
 
