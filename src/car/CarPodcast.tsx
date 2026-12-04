@@ -5,7 +5,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { lxapi } from '../services/lxapi';
 import { usePlayer } from '../state/PlayerProvider';
 import type { SongItem } from '../services/server';
-import { CarPill, type CarCtx } from './cards';
+import { CarPill, CarRail, type CarCtx } from './cards';
 import { CarPodcastCard } from './pagecards';
 import { carColors } from './carmetrics';
 import { PAGE, PODCAST, SECTION, WALL, wallCols, wallWidth } from './carpage';
@@ -56,22 +56,22 @@ export function CarPodcast({ ctx }: { ctx: CarCtx & { contentW: number } }) {
   const nxt = items[nextIdx] || [];
 
   const grid = (list: SongItem[]) => (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap }}>
+    <CarRail gap={WALL.gap} snap={cardW + WALL.gap}>
       {list.map((s, i) => (
         <CarPodcastCard key={`${s.source}:${s.songmid}:${i}`} title={s.name} sub={s.singer} channel={CHANNELS[cat].label}
           art={s.img} onPress={() => playSong(s, list)} width={cardW} />
       ))}
-    </View>
+    </CarRail>
   );
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 2, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
       {/* 频道胶囊右对齐首行 */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: M.pillGap, minHeight: M.pillH, marginBottom: PAGE.afterTabs }}>
+      <CarRail gap={M.pillGap} contentStyle={{ justifyContent: 'flex-end', minHeight: M.pillH }} style={{ marginBottom: PAGE.afterTabs }}>
         {CHANNELS.map((ch, i) => (
           <CarPill key={ch.label} label={ch.label} on={i === cat} ctx={ctx} onPress={() => setCat(i)} />
         ))}
-      </View>
+      </CarRail>
 
       {/* 当前频道 */}
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: SECTION.h2Lh, marginBottom: PAGE.secMb }}>
@@ -90,12 +90,12 @@ export function CarPodcast({ ctx }: { ctx: CarCtx & { contentW: number } }) {
         <Text style={{ color: c.text2, fontSize: SECTION.noteFs, marginLeft: 14 }}>{CHANNELS[nextIdx].label}</Text>
       </View>
       {nxt.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap }}>
+        <CarRail gap={WALL.gap} snap={cardW + WALL.gap}>
           {nxt.map((s, i) => (
             <CarPodcastCard key={`${s.source}:${s.songmid}:${i}`} title={s.name} sub={s.singer} channel={CHANNELS[nextIdx].label}
               art={s.img} onPress={() => playSong(s, nxt)} width={cardW} />
           ))}
-        </View>
+        </CarRail>
       ) : (
         <View style={{ minHeight: 80 }} />
       )}

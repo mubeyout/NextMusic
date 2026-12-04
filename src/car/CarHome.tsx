@@ -10,7 +10,7 @@ import { useNM2Nav } from '../hdnext/router';
 import { useUserMusic } from '../hdnext/screens';
 import { sourceShort } from '../hdnext/ui';
 import type { SongItem, SongListMeta } from '../services/server';
-import { CarArt, CarPill, CarRecCard, CarResumeItem, CarSectionHead, CarShortcut, type CarCtx } from './cards';
+import { CarArt, CarPill, CarRail, CarRecCard, CarResumeItem, CarSectionHead, CarShortcut, type CarCtx } from './cards';
 import { carColors } from './carmetrics';
 import { CarTouch } from './CarTouch';
 import dusk from '../assets/art/listening-dusk.jpg';
@@ -113,12 +113,12 @@ export function CarHome({ ctx }: { ctx: CarCtx & { contentW: number } }) {
       {/* 为你推荐 */}
       <CarSectionHead title="为你推荐" more="发现更多" onMore={() => nav.go('explore')} ctx={ctx} />
       {pls.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: M.gap }}>
-          {pls.slice(0, 8).map(pl => (
+        <CarRail gap={M.gap} snap={cardW + M.gap}>
+          {pls.map(pl => (
             <CarRecCard key={`${pl.source}:${pl.id}`} title={pl.name} meta={pl.total ? `${pl.total} 首 · ${sourceShort(pl.source)}` : sourceShort(pl.source)} img={pl.img}
               onPress={() => openPl(pl)} onPlay={() => playPl(pl)} ctx={ctx} width={cardW} />
           ))}
-        </View>
+        </CarRail>
       ) : (
         <View style={{ paddingVertical: 26, alignItems: 'center', gap: 10 }}>
           <Text style={{ color: c.text2, fontSize: M.meta }}>正在为你挑选音乐…</Text>
@@ -128,11 +128,11 @@ export function CarHome({ ctx }: { ctx: CarCtx & { contentW: number } }) {
       {/* 最近播放（续播格 3 列） */}
       <CarSectionHead title="最近播放" more="查看全部" onMore={() => nav.go('recent')} ctx={ctx} />
       {user.recents.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: M.gap }}>
-          {user.recents.slice(0, 6).map((s, i) => (
+        <CarRail gap={M.gap} snap={resumeW + M.gap}>
+          {user.recents.map((s, i) => (
             <CarResumeItem key={`${s.source}:${s.songmid}:${i}`} title={s.name} sub={s.singer} img={s.img} onPress={() => playSong(s, user.recents)} ctx={ctx} width={resumeW} />
           ))}
-        </View>
+        </CarRail>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 22, minHeight: 90, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 18 }}>
           <Icon name="history" size={26} color={c.text3} />
@@ -146,13 +146,13 @@ export function CarHome({ ctx }: { ctx: CarCtx & { contentW: number } }) {
       {/* 我的歌单 */}
       <CarSectionHead title="我的歌单" more="查看全部" onMore={() => nav.go('mymusic')} ctx={ctx} />
       {user.playlists.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: M.gap }}>
-          {user.playlists.slice(0, 8).map(pl => (
+        <CarRail gap={M.gap} snap={cardW + M.gap}>
+          {user.playlists.map(pl => (
             <CarRecCard key={pl.key} title={pl.name} meta={`${pl.total} 首歌曲`} img={pl.img}
               onPress={() => nav.go('playlist', { title: pl.name, songs: pl.songs, localId: (pl as { localId?: string }).localId, cover: pl.img })}
               onPlay={() => { if (pl.songs.length) playSong(pl.songs[0], pl.songs); }} ctx={ctx} width={cardW} />
           ))}
-        </View>
+        </CarRail>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 22, minHeight: 90, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 18 }}>
           <CarArt style={{ width: 56, height: 56 }} radius={12} icon={24} />

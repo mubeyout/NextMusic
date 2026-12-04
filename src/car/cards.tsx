@@ -1,7 +1,7 @@
 // cards.tsx —— 车机卡片件（1:1 对齐 CAR 原型 car.css）
 // recommend-card / car-resume / pill / section-head / shortcut；全部按 carmetrics 度量，颜色走共享 token。
 import React from 'react';
-import { Image, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from '../theme/Icon';
 import { CarTouch } from './CarTouch';
 import { TintLayer, tintBorderOr, tintRing, useCarTint } from './tintcard';
@@ -100,6 +100,29 @@ export function CarResumeItem({ title, sub, img, onPress, ctx, width }: {
       </View>
       <Icon name="play" size={24} color={c.text2} />
     </CarTouch>
+  );
+}
+
+/** 横向单行轨：对齐 HD 的 .rail-x / .sys-single-row —— 不折行、横向滚动、隐藏滚动条。
+ *  车机横屏宽度固定，卡片行一律走单行轨，超出部分左右滑，不再换行堆第二排。 */
+export function CarRail({ children, gap = 18, snap, style, contentStyle }: {
+  children: React.ReactNode; gap?: number; snap?: number; style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+      overScrollMode="never"
+      snapToInterval={snap}
+      snapToAlignment={snap ? 'start' : undefined}
+      decelerationRate={snap ? 'fast' : undefined}
+      style={[{ flexGrow: 0 }, style]}
+      contentContainerStyle={[{ flexDirection: 'row', gap }, contentStyle]}
+    >
+      {children}
+    </ScrollView>
   );
 }
 

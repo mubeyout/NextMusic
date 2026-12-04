@@ -42,6 +42,26 @@
 - 当前播放态：CarSongCard 描边优先用品牌色。
 - TintLayer 必须是卡片容器**第一个子节点**。
 
+## 三之二、横向单行轨（1204c，对齐 HD rail）
+
+车机横屏宽度固定，卡片行一律单行、不折行、横向滚动、不显示滚动条，与 docker/桌面 HD 的 `.rail-x` / `.sys-single-row` 同规则：
+
+| 位置 | 车机 | HD 对应 |
+|---|---|---|
+| 为你推荐 / 我的歌单 | `CarRail`（snap=卡宽+间距） | `.product-wall` rail-x |
+| 最近播放 | `CarRail`（3 列卡宽） | `.sys-recent-cards` / `.recent-song-grid` |
+| 本周精选 / 已下载 | `CarRail` | `.rail-x` |
+| 播客卡行 | `CarRail` | `.rail-x` |
+| 频道胶囊 / 来源胶囊 | `CarRail` 无 snap | `.hd-inline-options` |
+
+规则：
+- `showsHorizontalScrollIndicator={false}` + `overScrollMode="never"`，滚动条不出现；
+- 卡片轨带 `snapToInterval = 卡宽 + gap`、`decelerationRate="fast"`，停手停在整卡，不会停半张；
+- 列表不再 `slice(0, N)` 截断，超出部分靠滑动；
+- 胶囊轨不加 snap（宽度不一）。
+
+对应实现：`src/car/cards.tsx` 的 `CarRail`。
+
 ## 四、歌手圆图（1204b 统一）
 
 同一实体不再两副面孔：原「收藏的歌手」用方卡、「歌手」tab 用圆图，现统一为 `CarArtistTile`。

@@ -7,7 +7,7 @@ import { useNM2Nav } from '../hdnext/router';
 import { useUserMusic } from '../hdnext/screens';
 import { downloads, subscribeDownloads } from '../services/downloads';
 import type { SongItem } from '../services/server';
-import { CarArtistTile, CarPill, CarRecCard, type CarCtx } from './cards';
+import { CarArtistTile, CarPill, CarRail, CarRecCard, type CarCtx } from './cards';
 import { CarCollectShortcut, CarSongCard, CarTextBtn } from './pagecards';
 import { carColors } from './carmetrics';
 import { PAGE, SECTION, SHORTCUT, WALL, wallCols, wallWidth } from './carpage';
@@ -64,13 +64,13 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
         <CarTextBtn label="导入歌单" icon="add" onPress={() => nav.go('import')} style={{ marginLeft: 'auto' }} />
       </View>
       {user.playlists.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap }}>
-          {user.playlists.slice(0, 10).map(pl => (
+        <CarRail gap={WALL.gap} snap={wallW + WALL.gap}>
+          {user.playlists.map(pl => (
             <CarRecCard key={pl.key} title={pl.name} meta={`${pl.total} 首 · 同步歌单`} img={pl.img}
               onPress={() => nav.go('playlist', { title: pl.name, songs: pl.songs, localId: (pl as { localId?: string }).localId, cover: pl.img })}
               ctx={ctx} width={wallW} />
           ))}
-        </View>
+        </CarRail>
       ) : (
         <View style={{ minHeight: 120, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: c.text2, fontSize: M.meta }}>创建你的第一张歌单，收藏和导入的音乐会出现在这里</Text>
@@ -84,25 +84,25 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
             <Text style={{ color: c.text, fontSize: SECTION.h2Fs, lineHeight: SECTION.h2Lh, fontWeight: '600' }}>收藏的歌手</Text>
             <CarTextBtn label="更多" onPress={() => setTab('歌手')} style={{ marginLeft: 'auto' }} />
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap }}>
-            {artists.slice(0, 4).map(n => (
+          <CarRail gap={WALL.gap} snap={artistFavW + WALL.gap}>
+            {artists.map(n => (
               <CarArtistTile key={n} name={n} uri={allSongs.find(s => s.singer === n)?.img} size={panelCardW >= 190 ? 84 : 72}
                 onPress={() => nav.go('search', { q: n, mode: 'singer' })} ctx={ctx} width={artistFavW} />
             ))}
-          </View>
+          </CarRail>
         </View>
         <View style={{ width: panelW }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: SECTION.h2Lh, marginBottom: PAGE.secMb }}>
             <Text style={{ color: c.text, fontSize: SECTION.h2Fs, lineHeight: SECTION.h2Lh, fontWeight: '600' }}>收藏的专辑</Text>
             <CarTextBtn label="更多" onPress={() => setTab('专辑')} style={{ marginLeft: 'auto' }} />
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap }}>
-            {albums.slice(0, 4).map(s => (
+          <CarRail gap={WALL.gap} snap={panelCardW + WALL.gap}>
+            {albums.map(s => (
               <CarRecCard key={s.albumName} title={s.albumName || ''} meta={s.singer} img={s.img}
                 onPress={() => nav.go('album', { id: s.albumId || s.albumName, name: s.albumName, img: s.img, singer: s.singer, source: s.source })}
                 ctx={ctx} width={panelCardW} />
             ))}
-          </View>
+          </CarRail>
         </View>
       </View>
     </>
@@ -130,20 +130,20 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
         </View>
         {playlistSection}
       </> : tab === '歌手' ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap, marginTop: 13 }}>
+        <CarRail gap={WALL.gap} snap={artistW + WALL.gap} style={{ marginTop: 13 }}>
           {artists.map(n => (
             <CarArtistTile key={n} name={n} uri={allSongs.find(s => s.singer === n)?.img} size={72}
               onPress={() => nav.go('search', { q: n, mode: 'singer' })} ctx={ctx} width={artistW} />
           ))}
-        </View>
+        </CarRail>
       ) : tab === '专辑' ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap, marginTop: 13 }}>
+        <CarRail gap={WALL.gap} snap={wallW + WALL.gap} style={{ marginTop: 13 }}>
           {albums.map(s => (
             <CarRecCard key={s.albumName} title={s.albumName || ''} meta={s.singer} img={s.img}
               onPress={() => nav.go('album', { id: s.albumId || s.albumName, name: s.albumName, img: s.img, singer: s.singer, source: s.source })}
               ctx={ctx} width={wallW} />
           ))}
-        </View>
+        </CarRail>
       ) : (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: SECTION.h2Lh, marginTop: 13, marginBottom: PAGE.secMb }}>
@@ -152,14 +152,14 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
             <CarTextBtn label="下载管理" onPress={() => nav.go('downloads')} style={{ marginLeft: 'auto' }} />
           </View>
           {doneSongs.length ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap }}>
+            <CarRail gap={WALL.gap} snap={wallW + WALL.gap}>
               {doneSongs.map((s, i) => (
                 <CarSongCard key={`${s.source}:${s.songmid}:${i}`} title={s.name} sub={s.singer} art={s.img}
                   dur={s.interval}
                   current={current?.songmid === s.songmid && current?.source === s.source}
                   onPress={() => playSong(s, doneSongs)} onMore={() => nav.songMenu(s)} width={wallW} />
               ))}
-            </View>
+            </CarRail>
           ) : (
             <View style={{ minHeight: 120, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: c.text2, fontSize: M.meta }}>暂无已下载歌曲，去榜单或歌单里下载几首吧</Text>

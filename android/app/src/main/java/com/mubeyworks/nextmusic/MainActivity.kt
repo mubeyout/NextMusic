@@ -27,7 +27,9 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     setTheme(if (ThemePrefs.isDark(this)) R.style.AppTheme else R.style.AppThemeLight)
-    super.onCreate(savedInstanceState)
+    // react-native-screens 要求：Activity 重建时不恢复 Fragment 状态，否则
+    // "Screen fragments should never be restored" 直接闪退（旋转/改分辨率/系统回收后必现）。
+    super.onCreate(null)
     requestCarOptimizations()
   }
 

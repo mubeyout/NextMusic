@@ -6,7 +6,7 @@ import { lxapi } from '../services/lxapi';
 import { usePlayer } from '../state/PlayerProvider';
 import { useNM2Nav } from '../hdnext/router';
 import type { SongItem } from '../services/server';
-import { CarPill, type CarCtx } from './cards';
+import { CarPill, CarRail, type CarCtx } from './cards';
 import { CarSceneCard, CarSongCard, CarTextBtn, CarThemeCard } from './pagecards';
 import { CarBoardGallery } from './CarBoards';
 import { carColors } from './carmetrics';
@@ -99,14 +99,14 @@ export function CarExplore({ ctx }: { ctx: CarCtx & { contentW: number } }) {
         <CarTextBtn label="更多" onPress={() => nav.go('boards')} style={{ marginLeft: 'auto' }} />
       </View>
       {weekly.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: WALL.gap }}>
+        <CarRail gap={WALL.gap} snap={songW + WALL.gap}>
           {weekly.map((s, i) => (
             <CarSongCard key={`${s.source}:${s.songmid}:${i}`} title={s.name} sub={s.singer} art={s.img}
               dur={s.interval}
               current={current?.songmid === s.songmid && current?.source === s.source}
               onPress={() => playSong(s, weekly)} onMore={() => nav.songMenu(s)} width={songW} />
           ))}
-        </View>
+        </CarRail>
       ) : (
         <View style={{ minHeight: 120, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: c.text2, fontSize: M.meta }}>精选加载中…</Text>
