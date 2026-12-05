@@ -7,6 +7,7 @@ import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, Platform 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../theme/Icon';
 import { C, H  } from './hdtokens';
+import { hdFs } from './hdstyle';
 import { HDTouch } from './HDTouch';
 import { HDGrid } from './HDGrid';
 import { usePlayer } from '../state/PlayerProvider';
@@ -146,18 +147,18 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
       showsVerticalScrollIndicator={false}
     >
       {/* intro：问候(大字+副标) + 全部/音乐/播客 pill(独立行;HD 档 small-brand 标记 Web CSS 隐藏,不渲染) */}
-      {/* [1129#5 布局对齐] intro 数值 css/2(TV 物理=web px): h1 26px/副标 12px/pill 36px 胶囊 14px——hd.css home-filters */}
+      {/* [1129#5 布局对齐] 尺寸 css/2(TV 物理=web px)；小字号走 hdFs：web 用 css 原值，原生抬到 H 档位(下限 xs=9dp，电视可读) */}
       <View style={{ gap: 5, marginBottom: 8 }}>
         <View style={{ gap: 1.5 }}>
-          <Text style={{ color: C.text, fontSize: IS_WEB ? 26 : 13, fontWeight: '600', letterSpacing: -0.4 }}>{greet}</Text>
-          <Text style={{ color: C.text2, fontSize: IS_WEB ? 12 : 6, marginTop: 3 }}>从熟悉的旋律，开始今天</Text>
+          <Text style={{ color: C.text, fontSize: hdFs(26), fontWeight: '600', letterSpacing: -0.4 }}>{greet}</Text>
+          <Text style={{ color: C.text2, fontSize: hdFs(12), marginTop: 3 }}>从熟悉的旋律，开始今天</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 4 }}>
           {(['全部', '音乐', '播客'] as const).map(t => (
-            <HDTouch key={t} style={{ paddingHorizontal: 9, height: IS_WEB ? 36 : 18, borderRadius: 999, backgroundColor: homeTab === t ? C.brand : C.surface, alignItems: 'center', justifyContent: 'center' }}
+            <HDTouch key={t} style={{ paddingHorizontal: IS_WEB ? 9 : 8, height: IS_WEB ? 36 : 27, borderRadius: 999, backgroundColor: homeTab === t ? C.brand : C.surface, alignItems: 'center', justifyContent: 'center' }}
               focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 999 }}
               onPress={() => { if (t === '播客') { hdNav()?.navigate('Tabs' as never) || hdNav()?.navigate('PodcastTab' as never); return; } setHomeTab(t); }}>
-              <Text style={{ color: homeTab === t ? '#111214' : C.text2, fontSize: IS_WEB ? 14 : 7, fontWeight: homeTab === t ? '600' : '500' }}>{t}</Text>
+              <Text style={{ color: homeTab === t ? '#111214' : C.text2, fontSize: hdFs(14), fontWeight: homeTab === t ? '600' : '500' }}>{t}</Text>
             </HDTouch>
           ))}
         </View>
@@ -167,18 +168,18 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
       <View style={{ flexDirection: 'row', gap: IS_WEB ? 16 : 6 }}>
         <HDTouch activeOpacity={0.92} onPress={playDaily} zoom={1.01}
           focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 8.5 }}
-          style={{ flex: 1.45, height: IS_WEB ? 216 : 108, borderRadius: IS_WEB ? 17 : 8.5, overflow: 'hidden', backgroundColor: '#063e45', borderWidth: 1, borderColor: 'rgba(219,231,217,.08)' }}>
+          style={{ flex: 1.45, height: IS_WEB ? 216 : 124, borderRadius: IS_WEB ? 17 : 8.5, overflow: 'hidden', backgroundColor: '#063e45', borderWidth: 1, borderColor: 'rgba(219,231,217,.08)' }}>
           {recPls[0]?.img ? <Image source={{ uri: recPls[0].img }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" /> : <Image source={artSky} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="cover" />}
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(9,37,29,.80)' }} />
-          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingTop: IS_WEB ? 25 : 12.5, paddingLeft: IS_WEB ? 28 : 14, paddingBottom: IS_WEB ? 62 : 31 }}>
-            <Text style={{ color: '#D8E7DE', fontSize: IS_WEB ? 11 : 5.5, letterSpacing: 1 }}>{dailyBusy ? '正在准备今天的音乐…' : '每天更新 · 好音乐精选'}</Text>
-            <Text style={{ color: '#FFFFFF', fontSize: IS_WEB ? 36 : 18, fontWeight: '600', letterSpacing: -1, marginTop: IS_WEB ? 10 : 5 }}>每日精选</Text>
-            <Text style={{ color: '#E2E9E3', fontSize: IS_WEB ? 14 : 7, marginTop: 4 }}>让好音乐，成为今天的好心情。</Text>
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingTop: IS_WEB ? 25 : 14, paddingLeft: IS_WEB ? 28 : 16, paddingBottom: IS_WEB ? 62 : 36 }}>
+            <Text style={{ color: '#D8E7DE', fontSize: hdFs(11), letterSpacing: 1 }}>{dailyBusy ? '正在准备今天的音乐…' : '每天更新 · 好音乐精选'}</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: hdFs(36), fontWeight: '600', letterSpacing: -1, marginTop: IS_WEB ? 10 : 5 }}>每日精选</Text>
+            <Text style={{ color: '#E2E9E3', fontSize: hdFs(14), marginTop: 4 }}>让好音乐，成为今天的好心情。</Text>
           </View>
           {/* [1129#9] web daily-play: 底25左28 minH34 r20 pad0/16 字11·650 bg=brand(绿) */}
-          <View style={{ position: 'absolute', left: IS_WEB ? 28 : 14, bottom: IS_WEB ? 25 : 12.5, flexDirection: 'row', alignItems: 'center', gap: IS_WEB ? 7 : 3.5, height: IS_WEB ? 34 : 17, paddingHorizontal: IS_WEB ? 16 : 8, borderRadius: 999, backgroundColor: C.brand }}>
-            {dailyBusy ? <ActivityIndicator size="small" color={C.onBrand} /> : <Icon name="play" size={IS_WEB ? 13 : 6.5} active color={C.onBrand} />}
-            <Text style={{ color: C.onBrand, fontSize: IS_WEB ? 11 : 5.5, fontWeight: '600' }}>播放精选</Text>
+          <View style={{ position: 'absolute', left: IS_WEB ? 28 : 16, bottom: IS_WEB ? 25 : 14, flexDirection: 'row', alignItems: 'center', gap: IS_WEB ? 7 : 5, height: IS_WEB ? 34 : 25, paddingHorizontal: IS_WEB ? 16 : 11, borderRadius: 999, backgroundColor: C.brand }}>
+            {dailyBusy ? <ActivityIndicator size="small" color={C.onBrand} /> : <Icon name="play" size={IS_WEB ? 13 : 9.5} active color={C.onBrand} />}
+            <Text style={{ color: C.onBrand, fontSize: hdFs(11), fontWeight: '600' }}>播放精选</Text>
           </View>
         </HDTouch>
         {/* [1129#9] web listening-picks grid 2 列 gap12 css/2 */}
@@ -259,17 +260,17 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
 
 // [1129 对齐 Web quick-card] 四色 tint:web nth-child 1-4 的 --quick-tint(#343c2f/#47303b/#3f354d/#293d47)
 const PICK_TINTS = ['#343c2f', '#47303b', '#3f354d', '#293d47'];
-// [1129#9 1:1 web listening-pick] b15·600/small10 #ffffffc4/封面58 r10——css/2
+// [1129#9 1:1 web listening-pick] b15·600/small10 #ffffffc4/封面58 r10——尺寸 css/2；字号走 hdFs(原生 22.5/18px)，原生封面 38dp
 function ListeningPick({ pick, tone }: { pick: { title: string; sub: string; img?: string; fallback: ImageSourcePropType; onPress: () => void }; tone?: number }) {
   return (
     <HDTouch activeOpacity={0.92} onPress={pick.onPress} zoom={1.01}
       focusStyle={{ borderWidth: 2, borderColor: C.brand, borderRadius: 7.5 }}
       style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: IS_WEB ? 18 : 9, paddingRight: IS_WEB ? 16 : 8, paddingVertical: IS_WEB ? 17 : 8.5, borderRadius: 7.5, backgroundColor: PICK_TINTS[tone ?? 0] || C.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,.05)' }}>
-      <View style={{ flex: 1, minWidth: 0, gap: IS_WEB ? 8 : 4 }}>
-        <Text style={{ color: C.text, fontSize: IS_WEB ? 15 : 7.5, fontWeight: '600' }} numberOfLines={1}>{pick.title}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.77)', fontSize: IS_WEB ? 10 : 5 }} numberOfLines={1}>{pick.sub}</Text>
+      <View style={{ flex: 1, minWidth: 0, gap: IS_WEB ? 8 : 5 }}>
+        <Text style={{ color: C.text, fontSize: hdFs(15), fontWeight: '600' }} numberOfLines={1}>{pick.title}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.77)', fontSize: hdFs(10) }} numberOfLines={1}>{pick.sub}</Text>
       </View>
-      <View style={{ width: IS_WEB ? 58 : 29, height: IS_WEB ? 58 : 29, borderRadius: IS_WEB ? 10 : 5, overflow: 'hidden', backgroundColor: C.elev, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: IS_WEB ? 58 : 38, height: IS_WEB ? 58 : 38, borderRadius: IS_WEB ? 10 : 6.5, overflow: 'hidden', backgroundColor: C.elev, alignItems: 'center', justifyContent: 'center' }}>
         {pick.img ? <Image source={{ uri: pick.img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
           : <Image source={pick.fallback} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
       </View>
@@ -277,7 +278,7 @@ function ListeningPick({ pick, tone }: { pick: { title: string; sub: string; img
   );
 }
 
-// [1129#7 1:1 web product-wall .card(HD 素卡)] 透明底/无边框/cv aspect1 radius10/nm 14px·550/ar 11px——css/2
+// [1129#7 1:1 web product-wall .card(HD 素卡)] 透明底/无边框/cv aspect1 radius10/nm 14px·550/ar 11px——尺寸 css/2；字号走 hdFs(原生 21/18px)
 function RecommendCard({ pl, onOpen }: { pl: SongListMeta; onOpen: () => void; onPlay?: () => void }) {
   return (
     <HDTouch activeOpacity={0.95} onPress={onOpen} zoom={1.01}
@@ -286,8 +287,8 @@ function RecommendCard({ pl, onOpen }: { pl: SongListMeta; onOpen: () => void; o
       <View style={{ width: '100%', aspectRatio: 1, borderRadius: IS_WEB ? 10 : 5, overflow: 'hidden', backgroundColor: C.elev, alignItems: 'center', justifyContent: 'center' }}>
         {pl.img ? <Image source={{ uri: pl.img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Icon name="music" size={20} color={C.text3} />}
       </View>
-      <Text style={{ color: C.text, fontSize: IS_WEB ? 14 : 7, fontWeight: '500', marginTop: IS_WEB ? 10 : 5, paddingHorizontal: IS_WEB ? 8 : 4 }} numberOfLines={1}>{pl.name}</Text>
-      <Text style={{ color: C.text3, fontSize: IS_WEB ? 11 : 5.5, marginTop: IS_WEB ? 6 : 3, paddingHorizontal: IS_WEB ? 8 : 4 }} numberOfLines={1}>{pl.author || pl.source || '推荐歌单'}{pl.total ? ` · ${pl.total} 首` : ''}</Text>
+      <Text style={{ color: C.text, fontSize: hdFs(14), fontWeight: '500', marginTop: IS_WEB ? 10 : 6, paddingHorizontal: IS_WEB ? 8 : 4 }} numberOfLines={1}>{pl.name}</Text>
+      <Text style={{ color: C.text3, fontSize: hdFs(11), marginTop: IS_WEB ? 6 : 4, paddingHorizontal: IS_WEB ? 8 : 4 }} numberOfLines={1}>{pl.author || pl.source || '推荐歌单'}{pl.total ? ` · ${pl.total} 首` : ''}</Text>
     </HDTouch>
   );
 }

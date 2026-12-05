@@ -93,8 +93,8 @@ android {
         applicationId "com.mubeyworks.nextmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 229
-        versionName "1.7.2" // v1.7.2-vc229(1204 全原生迁移:hdnative 终版合入——WebView 套壳全线移除,HD 原生渲染;+12-04 car 原生线)
+        versionCode 230
+        versionName "1.7.3" // v1.7.3-vc230(1205 TV 卡片字号可读性:HD 首页原生小字抬到 H 档位——卡片标题 21-22.5px/副标题 18px)
     }
     // 多架构分发：GitHub Release 只放编译产物（armeabi-v7a/arm64-v8a/x86/x86_64 + universal 兑底）
     splits {
