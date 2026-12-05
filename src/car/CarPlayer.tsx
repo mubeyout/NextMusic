@@ -1,7 +1,7 @@
 // CarPlayer.tsx —— 车机专注播放页（1:1 对齐 CAR 原型 #player）
 // header(返回 | 歌曲/歌词 | 主题+音质) → grid(方形封面 | eyebrow + 舞台(歌曲信息/歌词两行) + 进度 + 三控 + 工具排)
-import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Image, Text, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { Icon } from '../theme/Icon';
 import { usePlayer, usePlayerProgress } from '../state/PlayerProvider';
@@ -117,15 +117,8 @@ export function CarPlayer({ M, canvasW, onClose }: { M: CarMetrics; canvasW: num
         </View>
       </View>
 
-      {/* grid：封面 | 信息与控制 */}
+      {/* grid：信息与控制（左，驾驶员侧）| 黑胶封面（右） */}
       <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap, paddingTop: M.pGridPadT, paddingBottom: M.pGridPadB, paddingHorizontal: M.pGridPadX }}>
-        <View style={{ width: colA, alignItems: 'center' }}>
-          <View style={{ width: disc, height: disc, borderRadius: M.pDiscRadius, overflow: 'hidden', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }}>
-            {img ? <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-              : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="music" size={96} color={c.text3} /></View>}
-          </View>
-        </View>
-
         <View style={{ width: colB }}>
           <Text style={{ color: c.text3, fontSize: M.pEyebrowFs, letterSpacing: 1.4 }}>
             {view === '歌词' ? 'NEXTMUSIC / 歌词' : 'NEXTMUSIC / 正在播放'}
@@ -183,8 +176,56 @@ export function CarPlayer({ M, canvasW, onClose }: { M: CarMetrics; canvasW: num
             </CarTouch>
           </View>
         </View>
+
+        <View style={{ width: colA, alignItems: 'center' }}>
+          <CarVinyl size={disc} img={img} spinning={p.playing} c={c} />
+        </View>
       </View>
     </View>
+  );
+}
+
+/** 黑胶唱片封面：转动（播放中）+ 停止（暂停），曲目封面作唱片中央标签 */
+function CarVinyl({ size, img, spinning, c }: { size: number; img?: string; spinning: boolean; c: ReturnType<typeof carColors> }) {
+  const spin = useRef(new Animated.Value(0)).current;
+  const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+  useEffect(() => {
+    if (spinning) {
+      spin.setValue(0);
+      const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+      loopRef.current = loop;
+      loop.start();
+    } else if (loopRef.current) {
+      loopRef.current.stop(); // 暂停：停在当前角度
+      loopRef.current = null;
+    }
+    return () => { if (loopRef.current) { loopRef.current.stop(); loopRef.current = null; } };
+  }, [spinning, spin]);
+  const deg = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const label = Math.round(size * 0.4);
+  const hole = Math.max(9, Math.round(size * 0.026));
+  const grooves = [0.955, 0.9, 0.845, 0.79, 0.735, 0.68, 0.625, 0.57].map(k => Math.round(size * k / 2) * 2);
+  return (
+    <Animated.View style={{
+      width: size, height: size, borderRadius: size / 2, overflow: 'hidden',
+      backgroundColor: '#101113', alignItems: 'center', justifyContent: 'center',
+      borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)',
+      transform: [{ rotate: deg }],
+    }}>
+      {grooves.map((d, i) => (
+        <View key={i} style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, borderWidth: 1, borderColor: 'rgba(255,255,255,0.045)' }} />
+      ))}
+      <LinearGradient
+        colors={['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.01)', 'rgba(0,0,0,0.16)']}
+        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}
+      />
+      <View style={{ width: label, height: label, borderRadius: label / 2, overflow: 'hidden', backgroundColor: '#1c2822', borderWidth: 2, borderColor: 'rgba(255,255,255,0.12)' }}>
+        {img ? <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="music" size={Math.round(label * 0.42)} color={c.text3} /></View>}
+      </View>
+      <View style={{ position: 'absolute', width: hole, height: hole, borderRadius: hole / 2, backgroundColor: '#0a0b0c', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' }} />
+    </Animated.View>
   );
 }
 

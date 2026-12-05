@@ -87,8 +87,8 @@ android {
         applicationId "com.mubeyworks.nextmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 230
-        versionName "1.7.3" // v1.7.3-vc230(1205 TV 卡片字号可读性:HD 首页原生小字抬到 H 档位——卡片标题 21-22.5px/副标题 18px)
+        versionCode 231
+        versionName "1.7.4" // v1.7.4-vc231(1206 车机播放页改版:信息/歌词/操作移左+封面右侧黑胶唱片旋转动画;探索主题卡换本地暗色底图+英文标签自适应;我的页歌手 rail 名字裁切修复)
     }
     // 多架构分发：GitHub Release 只放编译产物（armeabi-v7a/arm64-v8a/x86/x86_64 + universal 兑底）
     splits {

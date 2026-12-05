@@ -84,7 +84,7 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
             <Text style={{ color: c.text, fontSize: SECTION.h2Fs, lineHeight: SECTION.h2Lh, fontWeight: '600' }}>收藏的歌手</Text>
             <CarTextBtn label="更多" onPress={() => setTab('歌手')} style={{ marginLeft: 'auto' }} />
           </View>
-          <CarRail gap={WALL.gap} snap={artistFavW + WALL.gap}>
+          <CarRail gap={WALL.gap} snap={artistFavW + WALL.gap} style={{ height: (panelCardW >= 190 ? 84 : 72) + 6 + 10 + Math.round(M.title * 1.4) }}>
             {artists.map(n => (
               <CarArtistTile key={n} name={n} uri={allSongs.find(s => s.singer === n)?.img} size={panelCardW >= 190 ? 84 : 72}
                 onPress={() => nav.go('search', { q: n, mode: 'singer' })} ctx={ctx} width={artistFavW} />
@@ -130,7 +130,7 @@ export function CarMyMusic({ ctx }: { ctx: CarCtx & { contentW: number } }) {
         </View>
         {playlistSection}
       </> : tab === '歌手' ? (
-        <CarRail gap={WALL.gap} snap={artistW + WALL.gap} style={{ marginTop: 13 }}>
+        <CarRail gap={WALL.gap} snap={artistW + WALL.gap} style={{ marginTop: 13, height: 72 + 6 + 10 + Math.round(M.title * 1.4) }}>
           {artists.map(n => (
             <CarArtistTile key={n} name={n} uri={allSongs.find(s => s.singer === n)?.img} size={72}
               onPress={() => nav.go('search', { q: n, mode: 'singer' })} ctx={ctx} width={artistW} />

@@ -11,12 +11,13 @@ import { CarSceneCard, CarSongCard, CarTextBtn, CarThemeCard } from './pagecards
 import { CarBoardGallery } from './CarBoards';
 import { carColors } from './carmetrics';
 import { PAGE, SCENE, SECTION, THEME, WALL, wallCols, wallWidth } from './carpage';
-import artWarm from '../assets/art/warm.jpg';
-import artPortrait from '../assets/art/portrait.jpg';
-import artCity from '../assets/art/city.jpg';
-import artVinyl from '../assets/art/vinyl.jpg';
-import artSky from '../assets/art/sky.jpg';
-import artNight from '../assets/art/night.jpg';
+// 1206：主题卡背景换为本地合成的暗色 duotone 底图（旧照片带歌词字/水印，且「电子」过亮像占位图）
+import artWarm from '../assets/art/genre-pop.jpg';
+import artPortrait from '../assets/art/genre-rock.jpg';
+import artCity from '../assets/art/genre-electronic.jpg';
+import artVinyl from '../assets/art/genre-hiphop.jpg';
+import artSky from '../assets/art/genre-jazz.jpg';
+import artNight from '../assets/art/genre-classical.jpg';
 
 const TABS = ['推荐', '分类', '榜单'] as const;
 

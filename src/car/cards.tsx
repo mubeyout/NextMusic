@@ -135,8 +135,10 @@ export function CarArtistTile({ uri, name, onPress, ctx, width, size = 64 }: {
 }) {
   const { M } = ctx; const c = carColors();
   const rgb = useCarTint(uri);
+  // 显式总高 = 圆图(size+6) + 间距10 + 名字行高：横向 rail 的视口高度在某些 Android 机型上只按首子节点测量，会把名字切掉
+  const tileH = size + 6 + 10 + Math.round(M.title * 1.4);
   return (
-    <CarTouch onPress={onPress} accessibilityLabel={name} style={{ width, alignItems: 'center' }}>
+    <CarTouch onPress={onPress} accessibilityLabel={name} style={{ width, height: tileH, alignItems: 'center' }}>
       <View style={[{ width: size + 6, height: size + 6, borderRadius: (size + 6) / 2, alignItems: 'center', justifyContent: 'center' }, tintRing(rgb, 0.44, 2)]}>
         <CarArt uri={uri} style={{ width: size, height: size }} radius={size / 2} icon={Math.round(size * 0.42)} />
       </View>

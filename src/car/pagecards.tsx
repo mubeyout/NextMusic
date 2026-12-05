@@ -18,6 +18,8 @@ export function CarThemeCard({ en, cn, art, onPress, width }: {
   en: string; cn: string; art: Art; onPress: () => void; width: number;
 }) {
   const c = carColors();
+  // 英文标签字距按卡宽自适应：窄卡（如电视紧凑档 138px）里 ELECTRONIC/CLASSICAL 这类长词按原型字距 2.56 会右端截断
+  const enLs = Math.max(0.3, Math.min(THEME.enLs, (width - THEME.pad * 2 - en.length * THEME.enFs * 0.64) / en.length));
   return (
     <CarTouch onPress={onPress} style={{
       width, height: THEME.h, borderRadius: THEME.r, overflow: 'hidden',
@@ -28,8 +30,9 @@ export function CarThemeCard({ en, cn, art, onPress, width }: {
       <LinearGradient colors={THEME.shadeLeft} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <Text style={{
         position: 'absolute', left: THEME.pad, top: THEME.enTop, color: '#ffffff',
-        fontSize: THEME.enFs, lineHeight: THEME.enLh, fontWeight: '600', letterSpacing: THEME.enLs, opacity: THEME.enOp,
-      }} numberOfLines={1}>{en}</Text>
+        fontSize: THEME.enFs, lineHeight: THEME.enLh, fontWeight: '600', letterSpacing: enLs, opacity: THEME.enOp,
+        maxWidth: width - THEME.pad * 2,
+      }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{en}</Text>
       <Text style={{
         position: 'absolute', left: THEME.pad, bottom: THEME.cnBottom, color: '#ffffff',
         fontSize: THEME.cnFs, lineHeight: THEME.cnLh, fontWeight: '700',
