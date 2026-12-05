@@ -9,9 +9,9 @@ export const APP_VERSION = native?.versionName
   ? `${native.versionName} (${native.versionCode})`
   : webVersion || '1.2.15';
 
-// UI 形态：hd = 车机/TV 横屏壳（独立包名），phone = 手机竖版
+// UI 形态（仅 web 构建区分）：hd = 桌面/web 横屏壳，phone = 手机竖版；原生是单包三合一，形态在运行时按设备自适应
 const webFlavor = ((globalThis as { process?: { env?: { APP_FLAVOR?: string } } }).process)?.env?.APP_FLAVOR;
-export const APP_FLAVOR: 'phone' | 'hd' = native?.flavor === 'hd' || webFlavor === 'hd' ? 'hd' : 'phone';
+export const APP_FLAVOR: 'phone' | 'hd' = webFlavor === 'hd' ? 'hd' : 'phone';
 export const IS_HD = APP_FLAVOR === 'hd';
 
 // 设备形态(1028 车机适配):car=车机(触摸为主+系统底部 dock bar)、tv=电视(遥控 D-pad)、normal=手机/桌面
@@ -27,6 +27,6 @@ export const IS_PAD_DEVICE = Platform.OS !== 'web' && _shortestDp >= 600;
 export const IS_HD_UI = IS_HD || (!IS_CAR_DEVICE && (IS_TV_DEVICE || IS_PAD_DEVICE));
 
 // carlink(20260920 老板):手机包内嵌车机模式——CarLink/投屏/外接大屏时切 HD 大屏 UI(参照 hd 版)。
-// 独立 hd 包恒 true;phone 包读设置(手动开关,v2 蓝牙车机自动检测)。闭包内即时读用 settings.get()。
+// web HD 形态恒 true;原生读设置(手动开关,v2 蓝牙车机自动检测)。闭包内即时读用 settings.get()。
 import { settings } from './settings';
 export function isCarUi(): boolean { return IS_HD || settings.get().carModeUi === true; }
