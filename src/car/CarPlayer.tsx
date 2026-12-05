@@ -189,6 +189,8 @@ export function CarPlayer({ M, canvasW, onClose }: { M: CarMetrics; canvasW: num
 function CarVinyl({ size, img, spinning, c }: { size: number; img?: string; spinning: boolean; c: ReturnType<typeof carColors> }) {
   const spin = useRef(new Animated.Value(0)).current;
   const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => { setImgFailed(false); }, [img]);
   useEffect(() => {
     if (spinning) {
       spin.setValue(0);
@@ -213,15 +215,15 @@ function CarVinyl({ size, img, spinning, c }: { size: number; img?: string; spin
       transform: [{ rotate: deg }],
     }}>
       {grooves.map((d, i) => (
-        <View key={i} style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, borderWidth: 1, borderColor: 'rgba(255,255,255,0.045)' }} />
+        <View key={i} style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, borderWidth: 1, borderColor: 'rgba(255,255,255,0.085)' }} />
       ))}
       <LinearGradient
-        colors={['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.01)', 'rgba(0,0,0,0.16)']}
+        colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.02)', 'rgba(0,0,0,0.22)']}
         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}
       />
-      <View style={{ width: label, height: label, borderRadius: label / 2, overflow: 'hidden', backgroundColor: '#1c2822', borderWidth: 2, borderColor: 'rgba(255,255,255,0.12)' }}>
-        {img ? <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      <View style={{ width: label, height: label, borderRadius: label / 2, overflow: 'hidden', backgroundColor: '#1c2822', borderWidth: 2, borderColor: 'rgba(255,255,255,0.16)' }}>
+        {img && !imgFailed ? <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" onError={() => setImgFailed(true)} />
           : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="music" size={Math.round(label * 0.42)} color={c.text3} /></View>}
       </View>
       <View style={{ position: 'absolute', width: hole, height: hole, borderRadius: hole / 2, backgroundColor: '#0a0b0c', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' }} />
