@@ -52,6 +52,6 @@ JS 入口：`useTintRgb(uri): "r,g,b" | null`（web→canvas，native→Kotlin�
 
 ## 五、验证
 
-- 构建：`NextMusic/android && ./gradlew assemblePhoneRelease`（三合一包，车机/TV 形态运行时自适应；独立 `.hd` flavor 已移除）。
+- 构建：`NextMusic/android && ./gradlew assembleRelease`（三合一包，车机/TV 形态运行时自适应；独立 `.hd` flavor 已移除）。
 - 测试机：LG 手机（adb LMV409N5d910afc）安装后，设置 → 界面形态 → 「车机」强制 CarShell（`formForce=car`）。
 - 真车注意：车机底部 dock bar 与顶部状态栏让位逻辑在 `CarShell`（整屏缩放与遥控首焦，1f0c00e），本轮未改动。

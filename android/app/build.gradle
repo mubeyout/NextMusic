@@ -8,7 +8,7 @@ apply plugin: "com.facebook.react"
  */
 react {
     /* Debug variants skip JS bundling and load from Metro */
-    debuggableVariants = ["phoneDebug"]
+    debuggableVariants = ["debug", "debugOptimized"]
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'
     // root = file("../../")
     //   The folder where the react-native NPM package is. Default is ../../node_modules/react-native
@@ -80,14 +80,8 @@ android {
 
     namespace "com.mubeyworks.nextmusic"
 
-    // 单包三合一：手机 / 车机 / TV 形态由 JS 层运行时自适应（uiMode + 屏幕判定），不再有独立 hd 包（包名 .hd 的旧电视线已移除）。
-    // ui 维度与 phone flavor 保留：任务名 assemblePhoneRelease / 产物路径 apk/phone / BuildConfig.FLAVOR 均不变。
-    flavorDimensions "ui"
-    productFlavors {
-        phone {
-            dimension "ui"
-        }
-    }
+    // 单包三合一：手机 / 车机 / TV 形态由 JS 层运行时自适应（uiMode + 屏幕判定）。
+    // 无 productFlavor：只有 release/debug 变体（assembleRelease / outputs/apk/release），产物名不再带 phone/hd。
 
     defaultConfig {
         applicationId "com.mubeyworks.nextmusic"
@@ -146,28 +140,35 @@ dependencies {
     implementation("androidx.media3:media3-session:1.6.0") // [NM 内容树 1105] NMMediaLibraryCallback 直接实现 MediaLibrarySession.Callback(audio-pro 用 implementation 藏了传递依赖)
 }
 
-// ==== APK 自动投放：所有编译产物同步到主机 /mnt/sda1/APP（同名覆盖）====
-// 触发：任意 assemble* 任务结束后（hd/phone/tv/car、debug/release、各 ABI split）
+// ==== APK 自动投放：release 三合一包投放到主机 /mnt/sda1/APP ====
+// 触发：任意 assemble* 任务结束后。只投放 release 的 arm64-v8a / armeabi-v7a / universal 三版
+//（x86/x86_64 仅模拟器用、debug 不交付），文件名统一 NextMusic-<版本>-vc<号>-<abi>.apk——
+// 手机/车机/TV 是同一个包，不再出现 phone/hd 字样，也不投 gradle 裸名。
 def apkDropDir = new File("/mnt/sda1/APP")
+def apkDropAbis = ["arm64-v8a", "armeabi-v7a", "universal"]
 
 tasks.register("syncApksToHost") {
     group = "build"
-    description = "把所有已编译 APK 复制到 /mnt/sda1/APP（同名覆盖）"
+    description = "把 release 三合一 APK（arm64-v8a/armeabi-v7a/universal）按规范名复制到 /mnt/sda1/APP"
     doLast {
-        def outRoot = file("$buildDir/outputs/apk")
-        if (!outRoot.exists()) {
-            println "[APK投放] 尚无产物：${outRoot}"
+        def outDir = file("$buildDir/outputs/apk/release")
+        def apkFiles = outDir.isDirectory() ? (outDir.listFiles() ?: []) : []
+        if (!apkFiles) {
+            println "[APK投放] 尚无 release 产物：${outDir}"
             return
         }
+        def vName = android.defaultConfig.versionName
+        def vCode = android.defaultConfig.versionCode
         if (!apkDropDir.exists()) apkDropDir.mkdirs()
         def n = 0
-        outRoot.eachFileRecurse { f ->
-            if (f.isFile() && f.name.endsWith(".apk")) {
-                def dest = new File(apkDropDir, f.name)
-                ant.copy(file: f, tofile: dest, overwrite: true)
-                println "[APK投放] ${f.name} -> ${dest}"
-                n++
-            }
+        apkFiles.sort().each { f ->
+            if (!f.name.endsWith("-release.apk")) return
+            def abi = apkDropAbis.find { f.name.endsWith("-${it}-release.apk") }
+            if (abi == null) return
+            def dest = new File(apkDropDir, "NextMusic-${vName}-vc${vCode}-${abi}.apk")
+            ant.copy(file: f, tofile: dest, overwrite: true)
+            println "[APK投放] ${f.name} -> ${dest}"
+            n++
         }
         println "[APK投放] 完成，共 ${n} 个 -> ${apkDropDir}"
     }
