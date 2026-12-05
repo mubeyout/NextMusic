@@ -9,7 +9,6 @@ import { Icon } from '../theme/Icon';
 import { C, H  } from './hdtokens';
 import { hdFs } from './hdstyle';
 import { HDTouch } from './HDTouch';
-import { HDGrid } from './HDGrid';
 import { usePlayer } from '../state/PlayerProvider';
 import { useApp } from '../state/AppState';
 import { library, type LocalPlaylist } from '../state/library';
@@ -58,13 +57,23 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
   };
   useEffect(() => { loadRec(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // [1206 HD对齐] Web 推荐歌曲恒有数据(服务端)；TV 直连单源 kg 易失败 → 多源兜底 kg→kw→mg + 缓存，全空才隐藏区块
   const loadRecSongs = async () => {
-    try {
-      const bs = await lxapi.leaderboardBoards('kg');
-      const top = bs.find(b => /500/i.test(b.name)) || bs[0];
-      const list = top ? await lxapi.leaderboardList(top.bangid, 'kg').catch(() => [] as SongItem[]) : [];
-      if (list.length) setRecSongs(list.slice(0, 6));
-    } catch { /* 空态隐藏 */ }
+    const hit = cacheStale<SongItem[]>('home.recSongs');
+    if (hit?.length) { setRecSongs(hit); return; }
+    for (const src of ['kg', 'kw', 'mg'] as const) {
+      try {
+        const bs = await lxapi.leaderboardBoards(src);
+        const top = bs.find(b => /500/i.test(b.name)) || bs[0];
+        const list = top ? await lxapi.leaderboardList(top.bangid, src).catch(() => [] as SongItem[]) : [];
+        if (list.length) {
+          const v = list.slice(0, 6);
+          setRecSongs(v);
+          cacheSet('home.recSongs', v);
+          return;
+        }
+      } catch { /* 试下一个源 */ }
+    }
   };
   useEffect(() => { loadRecSongs(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -197,12 +206,15 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
 
       {/* 为你推荐：歌单墙 */}
       <Section title="为你推荐" more="更多" onMore={() => onGotoSearch?.()}>
+        {/* [1206 HD对齐] Web #pg-home 卡墙 = product-wall flex nowrap 单行横滑 rail，卡固定宽 --card-min(184css→TV 138)；折行网格改 rail */}
         {recPls.length ? (
-          <HDGrid min={IS_WEB ? 184 : 138} gap={IS_WEB ? 13 : 6.5} maxCols={4}>
-            {recPls.slice(0, 8).map(pl => (
-              <RecommendCard key={pl.source + '_' + pl.id} pl={pl} onOpen={() => openRecPl(pl)} onPlay={() => openRecPl(pl)} />
+          <ScrollView focusable={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: IS_WEB ? 14 : 10.5, paddingRight: 26 }}>
+            {recPls.map(pl => (
+              <View key={pl.source + '_' + pl.id} style={{ width: IS_WEB ? 184 : 138 }}>
+                <RecommendCard pl={pl} onOpen={() => openRecPl(pl)} onPlay={() => openRecPl(pl)} />
+              </View>
             ))}
-          </HDGrid>
+          </ScrollView>
         ) : (
           <View style={st.empty}>
             <Text style={st.emptyText}>{recFail ? '推荐歌单加载失败 · 音源无响应' : '推荐歌单加载中…'}</Text>
@@ -214,9 +226,9 @@ export function HDHome({ onGotoSearch }: { onGotoSearch?: () => void }) {
       {/* 推荐歌曲:rail-x 窄卡墙(对齐 Web recommend-songs:封面 100% 宽 aspect1.08 贴边,时长右上,下歌名/歌手) */}
       {recSongs.length ? (
         <Section title="推荐歌曲" more="更多" onMore={() => onGotoSearch?.()}>
-          <HDGrid min={IS_WEB ? 184 : 138} gap={IS_WEB ? 14 : 10.5} maxCols={6}>
-            {recSongs.map((s, i) => <SongCard key={s.source + '_' + s.songmid + '_' + i} s={s} onPress={() => playSong(s, recSongs)} />)}
-          </HDGrid>
+          <ScrollView focusable={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: IS_WEB ? 14 : 10.5, paddingRight: 26 }}>
+            {recSongs.map((s, i) => <View key={s.source + '_' + s.songmid + '_' + i} style={{ width: IS_WEB ? 184 : 138 }}><SongCard s={s} onPress={() => playSong(s, recSongs)} /></View>)}
+          </ScrollView>
         </Section>
       ) : null}
 
